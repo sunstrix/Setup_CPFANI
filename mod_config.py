@@ -107,6 +107,12 @@ WIN11DEBLOAT_LOCAL_PATH = SETTINGS["win11debloat"]["local_copy_path"]
 WIN11DEBLOAT_EXEC_POLICY = SETTINGS["win11debloat"]["execution_policy"]
 WIN11DEBLOAT_PARAMS = SETTINGS["win11debloat"]["parameters"]
 
+REMOTE_ACCESS_ENABLED = SETTINGS.get("remote_access", {}).get("apply_on_deploy", True)
+REMOTE_ACCESS_DEFAULT_PASSWORD = SETTINGS.get("remote_access", {}).get("default_password", "@CpFanisuport3")
+REMOTE_ACCESS_ENABLE_ANYDESK = SETTINGS.get("remote_access", {}).get("enable_anydesk", True)
+REMOTE_ACCESS_ENABLE_RUSTDESK = SETTINGS.get("remote_access", {}).get("enable_rustdesk", True)
+REMOTE_ACCESS_ENABLE_TEAMVIEWER_NOTICE = SETTINGS.get("remote_access", {}).get("enable_teamviewer_notice", True)
+
 if sys.platform == "win32":
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1387,6 +1393,268 @@ RustDesk   : {rustdesk_id}
         _log(f"[AVISO] Arquivo salvo em: {local_path}", "AVISO")
 
     return str(local_path)
+
+def configurar_senha_acesso_remoto(senha: Optional[str] = None) -> bool:
+    """
+    Configura a senha de acesso remoto para AnyDesk, RustDesk e TeamViewer.
+    - AnyDesk: via --set-password (stdin)
+    - RustDesk: via --password <senha>
+    - TeamViewer: apenas aviso (nao possui CLI oficial pos-instalacao)
+    """
+    if not REMOTE_ACCESS_ENABLED:
+        _log("Configuracao de senha remota desabilitada nas settings.", "INFO")
+        return True
+
+    pwd = senha or REMOTE_ACCESS_DEFAULT_PASSWORD
+    masked = "***"
+    all_ok = True
+
+    _log("=" * 60, "INFO")
+    _log("CONFIGURANDO SENHA DE ACESSO REMOTO...", "INFO")
+    _log("=" * 60, "INFO")
+
+    # ---------- AnyDesk ----------
+    if REMOTE_ACCESS_ENABLE_ANYDESK:
+        anydesk_paths = [
+            r"C:\Program Files (x86)\AnyDesk\AnyDesk.exe",
+            r"C:\Program Files\AnyDesk\AnyDesk.exe",
+        ]
+        anydesk_exe = None
+        for p in anydesk_paths:
+            if os.path.exists(p):
+                anydesk_exe = p
+                break
+        if not anydesk_exe:
+            try:
+                result = _safe_subprocess_run(
+                    ["powershell", "-NoProfile", "-Command",
+                     "(Get-Command anydesk -ErrorAction SilentlyContinue).Source"],
+                    timeout=10
+                )
+                if result and result.stdout and result.stdout.strip():
+                    anydesk_exe = result.stdout.strip().strip('"')
+            except Exception:
+                pass
+
+        if anydesk_exe and os.path.exists(anydesk_exe):
+            _log(f"AnyDesk encontrado: {anydesk_exe}", "INFO")
+            try:
+                ps_cmd = f"echo '{pwd}' | & '{anydesk_exe}' --set-password"
+                result = _safe_subprocess_run(
+                    ["powershell", "-NoProfile", "-Command", ps_cmd],
+                    timeout=30
+                )
+                if result and result.returncode == 0:
+                    _log(f"[OK] Senha AnyDesk definida ({masked})", "OK")
+                else:
+                    _log(f"[AVISO] Falha ao definir senha AnyDesk (exit={result.returncode if result else 'None'})", "AVISO")
+                    all_ok = False
+            except Exception as e:
+                _log(f"[ERRO] Excecao ao configurar AnyDesk: {e}", "ERRO")
+                all_ok = False
+        else:
+            _log("AnyDesk: Nao esta instalado. Pulando.", "INFO")
+
+    # ---------- RustDesk ----------
+    if REMOTE_ACCESS_ENABLE_RUSTDESK:
+        rustdesk_paths = [
+            r"C:\Program Files\RustDesk\rustdesk.exe",
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "RustDesk", "rustdesk.exe"),
+        ]
+        rustdesk_exe = None
+        for p in rustdesk_paths:
+            if os.path.exists(p):
+                rustdesk_exe = p
+                break
+        if not rustdesk_exe:
+            try:
+                for user_dir in Path(r"C:\Users").glob("*"):
+                    if user_dir.is_dir():
+                        candidate = user_dir / "AppData" / "Local" / "RustDesk" / "rustdesk.exe"
+                        if candidate.exists():
+                            rustdesk_exe = str(candidate)
+                            break
+            except Exception:
+                pass
+
+        if rustdesk_exe and os.path.exists(rustdesk_exe):
+            _log(f"RustDesk encontrado: {rustdesk_exe}", "INFO")
+            try:
+                cmd = f'"{rustdesk_exe}" --password {pwd}'
+                result = _safe_subprocess_run(cmd, shell=True, timeout=30)
+                if result and result.returncode == 0:
+                    _log(f"[OK] Senha RustDesk definida ({masked})", "OK")
+                else:
+                    _log(f"[AVISO] Falha ao definir senha RustDesk (exit={result.returncode if result else 'None'})", "AVISO")
+                    all_ok = False
+            except Exception as e:
+                _log(f"[ERRO] Excecao ao configurar RustDesk: {e}", "ERRO")
+                all_ok = False
+        else:
+            _log("RustDesk: Nao esta instalado. Pulando.", "INFO")
+
+    # ---------- TeamViewer ----------
+    if REMOTE_ACCESS_ENABLE_TEAMVIEWER_NOTICE:
+        tv_paths = [
+            r"C:\Program Files\TeamViewer\TeamViewer.exe",
+            r"C:\Program Files (x86)\TeamViewer\TeamViewer.exe",
+        ]
+        tv_found = any(os.path.exists(p) for p in tv_paths)
+        if tv_found:
+            _log("TeamViewer detectado. ATENCAO: TeamViewer nao possui comando CLI oficial pos-instalacao para definicao de senha.", "AVISO")
+            _log("A senha deve ser configurada via parametros no instalador (ex: /S /norestart /password=SENHA) ou via Management Console/Policy.", "INFO")
+        else:
+            _log("TeamViewer: Nao esta instalado. Pulando.", "INFO")
+
+    _log("=" * 60, "INFO" if all_ok else "AVISO")
+    _log("CONFIGURACAO DE SENHA REMOTA CONCLUIDA", "INFO" if all_ok else "AVISO")
+    _log("=" * 60, "INFO" if all_ok else "AVISO")
+    return all_ok
+
+
+def corrigir_credenciais_wam_entra() -> bool:
+    """
+    Correcao completa de credenciais corporativas WAM / Entra ID.
+    Executa 4 etapas com logging detalhado.
+    """
+    _log("=" * 60, "INFO")
+    _log("CORRIGINDO CREDENCIAIS WAM / ENTRA ID...", "INFO")
+    _log("=" * 60, "INFO")
+    all_ok = True
+
+    # Etapa [1/4] Encerrar processos do gerenciador de contas
+    _log("[1/4] Encerrando processos do gerenciador de contas...", "INFO")
+    for proc in ["Microsoft.AAD.BrokerPlugin.exe", "TokenBroker.exe"]:
+        try:
+            result = _safe_subprocess_run(["taskkill", "/f", "/im", proc], shell=False, timeout=15)
+            if result and result.returncode == 0:
+                _log(f"   [OK] Processo {proc} finalizado.", "OK")
+            else:
+                _log(f"   Processo {proc} nao estava em execucao ou ja finalizado.", "INFO")
+        except Exception as e:
+            _log(f"   [AVISO] Erro ao finalizar {proc}: {e}", "AVISO")
+
+    # Etapa [2/4] Limpar cache do Microsoft AAD Broker Plugin
+    _log("[2/4] Limpando cache do Microsoft AAD Broker Plugin...", "INFO")
+    try:
+        base_packages = Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Default\AppData\Local")) / "Packages"
+        broker_path = base_packages / "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
+        if broker_path.exists():
+            dirs_to_clean = [
+                broker_path / "AC" / "TokenBroker" / "Accounts",
+                broker_path / "LocalState",
+            ]
+            for d in dirs_to_clean:
+                if d.exists():
+                    for item in d.glob("*"):
+                        try:
+                            if item.is_file():
+                                item.unlink()
+                            elif item.is_dir():
+                                shutil.rmtree(item, ignore_errors=True)
+                        except Exception as e:
+                            _log(f"   [AVISO] Falha ao remover {item}: {e}", "AVISO")
+                    _log(f"   [OK] Conteudo de {d} limpo.", "OK")
+                else:
+                    _log(f"   Diretorio nao encontrado: {d}", "INFO")
+        else:
+            _log(f"   Pasta do BrokerPlugin nao encontrada em {broker_path}", "INFO")
+    except Exception as e:
+        _log(f"   [ERRO] Excecao ao limpar cache AAD Broker: {e}", "ERRO")
+        all_ok = False
+
+    # Melhoria: verificar perfis de outros usuarios se rodando elevado
+    try:
+        users_root = Path(r"C:\Users")
+        if users_root.exists():
+            for user_dir in users_root.glob("*"):
+                if user_dir.is_dir() and user_dir.name not in ("Default", "Public", "All Users", "Default User"):
+                    broker_alt = user_dir / "AppData" / "Local" / "Packages" / "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
+                    if broker_alt.exists():
+                        _log(f"   Limpando cache AAD Broker do usuario: {user_dir.name}", "INFO")
+                        dirs_to_clean = [
+                            broker_alt / "AC" / "TokenBroker" / "Accounts",
+                            broker_alt / "LocalState",
+                        ]
+                        for d in dirs_to_clean:
+                            if d.exists():
+                                for item in d.glob("*"):
+                                    try:
+                                        if item.is_file():
+                                            item.unlink()
+                                        elif item.is_dir():
+                                            shutil.rmtree(item, ignore_errors=True)
+                                    except Exception:
+                                        pass
+                                _log(f"      [OK] {d} limpo.", "OK")
+    except Exception as e:
+        _log(f"   [AVISO] Erro ao limpar perfis adicionais: {e}", "AVISO")
+
+    # Etapa [3/4] Remover credenciais antigas em cache (cmdkey)
+    _log("[3/4] Removendo credenciais antigas em cache (cmdkey)...", "INFO")
+    try:
+        result = _safe_subprocess_run(["cmdkey", "/list"], shell=False, timeout=15)
+        if result and result.stdout:
+            output = result.stdout
+            targets_to_delete = []
+            for line in output.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                if "Target:" in line or "Alvo:" in line:
+                    target = line.split(":", 1)[1].strip()
+                    target_lower = target.lower()
+                    if "microsoftoffice16_data:adal" in target_lower or "windowslive:target=virtualapp/didlogical" in target_lower:
+                        targets_to_delete.append(target)
+
+            if targets_to_delete:
+                for target in targets_to_delete:
+                    try:
+                        del_result = _safe_subprocess_run(["cmdkey", "/delete:" + target], shell=False, timeout=10)
+                        if del_result and del_result.returncode == 0:
+                            _log(f"   [OK] Credencial removida: {target}", "OK")
+                        else:
+                            _log(f"   [AVISO] Falha ao remover: {target}", "AVISO")
+                    except Exception as e:
+                        _log(f"   [ERRO] Excecao ao remover {target}: {e}", "ERRO")
+                _log(f"   Total de credenciais processadas: {len(targets_to_delete)}", "INFO")
+            else:
+                _log("   Nenhuma credencial alvo encontrada para remocao.", "INFO")
+        else:
+            _log("   cmdkey /list nao retornou saida.", "INFO")
+    except Exception as e:
+        _log(f"   [ERRO] Excecao ao processar cmdkey: {e}", "ERRO")
+        all_ok = False
+
+    # Etapa [4/4] Forcar atualizacao do registro do dispositivo
+    _log("[4/4] Forcando atualizacao do registro do dispositivo (dsregcmd)...", "INFO")
+    for cmd in ["dsregcmd /refreshprt", "dsregcmd /forcerecovery"]:
+        try:
+            result = _safe_subprocess_run(cmd, shell=True, timeout=60)
+            if result:
+                _log(f"   {cmd} -> ExitCode: {result.returncode}", "OK" if result.returncode == 0 else "AVISO")
+                if result.stdout:
+                    for line in result.stdout.splitlines():
+                        if line.strip():
+                            _log(f"      {line.strip()}", "INFO")
+                if result.stderr:
+                    for line in result.stderr.splitlines():
+                        if line.strip():
+                            _log(f"      [STDERR] {line.strip()}", "AVISO")
+            else:
+                _log(f"   {cmd} -> Timeout ou erro", "AVISO")
+                all_ok = False
+        except Exception as e:
+            _log(f"   [ERRO] Excecao ao executar {cmd}: {e}", "ERRO")
+            all_ok = False
+
+    _log("=" * 60, "INFO" if all_ok else "AVISO")
+    _log("CORRECAO WAM / ENTRA ID CONCLUIDA", "INFO" if all_ok else "AVISO")
+    if all_ok:
+        _log("RECOMENDACAO: Reiniciar o computador para concluir a aplicacao das mudancas.", "AVISO")
+    _log("=" * 60, "INFO" if all_ok else "AVISO")
+    return all_ok
+
 
 def run_snapshot_only(local: Optional[str] = None, usuario: Optional[str] = None, origem: str = "Deploy Manual") -> Optional[str]:
     _log("=" * 60, "INFO")

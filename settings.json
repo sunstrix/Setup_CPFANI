@@ -147,6 +147,13 @@
     "disable_xbox_services": true,
     "dark_theme_enforced": true
   },
+  "remote_access": {
+    "default_password": "@CpFanisuport3",
+    "apply_on_deploy": true,
+    "enable_anydesk": true,
+    "enable_rustdesk": true,
+    "enable_teamviewer_notice": true
+  },
   "scheduled_tasks": {
     "watchdog": {
       "name": "CPFANI_Watchdog",

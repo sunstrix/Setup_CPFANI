@@ -460,14 +460,26 @@ class CPFani_GUI(ctk.CTk):
             ("sec_firewall", "Firewall SMB/RPC (Whitelist)"),
             ("sec_bloatware", "Remoção Bloatware Nativo"),
             ("sec_win11debloat", "Win11Debloat (Preserva OneDrive, Quick Assist, Wallpaper)"),
+            ("sec_remote_pwd", "Aplicar Senha de Acesso Remoto (AnyDesk/RustDesk)"),
         ]
         for attr, label in checks:
-            var = ctk.BooleanVar(value=True)
+            default = True
+            if attr == "sec_remote_pwd":
+                default = mod_config.REMOTE_ACCESS_ENABLED
+            var = ctk.BooleanVar(value=default)
             setattr(self, attr, var)
             ctk.CTkCheckBox(card, text=label, variable=var, font=("Segoe UI", 11),
                             text_color=COLORS["text_primary"], fg_color=COLORS["accent_blue"],
                             hover_color=COLORS["accent_blue_hover"], border_color=COLORS["border_subtle"],
                             checkbox_width=20, checkbox_height=20).pack(anchor="w", padx=4, pady=3)
+
+        # Botão ação rápida: Definir Senha Remota
+        btn_remote = ctk.CTkButton(card, text="Definir Senha Remota (AnyDesk/RustDesk)", font=("Segoe UI", 11, "bold"),
+                                    height=32, fg_color=COLORS["bg_card"], hover_color=COLORS["bg_hover"],
+                                    border_width=1, border_color=COLORS["border_subtle"],
+                                    text_color=COLORS["text_primary"], corner_radius=6,
+                                    command=self._quick_remote_password)
+        btn_remote.pack(anchor="w", padx=4, pady=(8, 4), fill="x")
 
         # --- Suíte Office (Seleção Única) ---
         card = self._make_card(left_col, "Suíte Office")
@@ -634,6 +646,27 @@ class CPFani_GUI(ctk.CTk):
         self.last_snap_label = ctk.CTkLabel(snap_card, text="Nenhum snapshot gerado nesta sessão.",
                                              font=("Segoe UI", 11), text_color=COLORS["text_secondary"])
         self.last_snap_label.pack(padx=12, pady=12)
+
+        # --- Card Manutenção: Credenciais WAM / Entra ID ---
+        wam_card = self._make_card(view, "Manutenção: Credenciais WAM / Entra ID")
+        wam_card.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+
+        wam_row = ctk.CTkFrame(wam_card, fg_color="transparent")
+        wam_row.pack(fill="x", padx=4, pady=4)
+
+        self.wam_fix_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(wam_row, text="Limpar Cache Credenciais WAM / Entra ID (no deploy)",
+                        variable=self.wam_fix_var, font=("Segoe UI", 11),
+                        text_color=COLORS["text_primary"], fg_color=COLORS["accent_blue"],
+                        hover_color=COLORS["accent_blue_hover"], border_color=COLORS["border_subtle"],
+                        checkbox_width=20, checkbox_height=20).pack(side="left", padx=4)
+
+        self.btn_wam_fix = ctk.CTkButton(wam_row, text="Corrigir Credenciais WAM / Entra ID", font=("Segoe UI", 11, "bold"),
+                                          height=32, fg_color=COLORS["bg_card"], hover_color=COLORS["bg_hover"],
+                                          border_width=1, border_color=COLORS["border_subtle"],
+                                          text_color=COLORS["text_primary"], corner_radius=6,
+                                          command=self._quick_wam_fix)
+        self.btn_wam_fix.pack(side="right", padx=4)
 
         return view
 
@@ -861,6 +894,12 @@ class CPFani_GUI(ctk.CTk):
                     self._update_status(f"Instalando {app}...", pct, f"{app} ({i+1}/{len(selected_apps)})")
                     mod_instalar._choco_install(app, timeout=mod_config.CHOCOLATEY_TIMEOUT, max_retries=mod_config.CHOCO_MAX_RETRIES)
 
+            # 6b. Senha de Acesso Remoto (após instalar AnyDesk/RustDesk)
+            if self.sec_remote_pwd.get():
+                self._update_status("Configurando senha de acesso remoto...", 52)
+                self.log("Configurando senha de acesso remoto (AnyDesk/RustDesk)...", "INFO")
+                mod_config.configurar_senha_acesso_remoto()
+
             # 7. Office
             office_choice = self.office_var.get()
             if office_choice == "artcraft":
@@ -893,6 +932,12 @@ class CPFani_GUI(ctk.CTk):
             if self.task_watchdog.get():
                 self._update_status("Instalando Self-Healing...", 91)
                 mod_config.setup_self_healing()
+
+            # 9b. Correção Credenciais WAM / Entra ID (opcional)
+            if self.wam_fix_var.get():
+                self._update_status("Corrigindo credenciais WAM / Entra ID...", 93)
+                self.log("Executando correção de credenciais WAM / Entra ID...", "INFO")
+                mod_config.corrigir_credenciais_wam_entra()
 
             # 10. Snapshot Final
             self._update_status("Gerando snapshot final...", 95)
@@ -1190,6 +1235,50 @@ class CPFani_GUI(ctk.CTk):
             self.log("Console limpo.", "INFO")
         except Exception as e:
             self.log(f"Erro ao limpar: {e}", "ERRO")
+
+    def _quick_remote_password(self):
+        """Ação rápida: Definir senha de acesso remoto (AnyDesk/RustDesk) sob demanda."""
+        self.log("Ação rápida: Configurando senha de acesso remoto...", "INFO")
+        self.btn_deploy.configure(state="disabled")
+        self.btn_snapshot.configure(state="disabled")
+        threading.Thread(target=self._quick_remote_password_worker, daemon=True).start()
+
+    def _quick_remote_password_worker(self):
+        try:
+            ok = mod_config.configurar_senha_acesso_remoto()
+            if ok:
+                self.log("[OK] Senha de acesso remoto aplicada com sucesso.", "OK")
+                messagebox.showinfo("Sucesso", "Senha de acesso remoto configurada!\n\nAnyDesk e RustDesk atualizados (se instalados).\nTeamViewer: configure via instalador ou Management Console.")
+            else:
+                self.log("[AVISO] Algumas configurações falharam. Verifique o log.", "AVISO")
+                messagebox.showwarning("Atenção", "Algumas configurações falharam.\nVerifique o log para detalhes.")
+        except Exception as e:
+            self.log(f"[ERRO] Falha ao configurar senha remota: {e}", "ERRO")
+            messagebox.showerror("Erro", f"Falha ao configurar senha remota:\n{e}")
+        finally:
+            self.after(0, lambda: self.btn_deploy.configure(state="normal"))
+            self.after(0, lambda: self.btn_snapshot.configure(state="normal"))
+
+    def _quick_wam_fix(self):
+        """Ação rápida: Corrigir credenciais WAM / Entra ID sob demanda."""
+        self.log("Ação rápida: Corrigindo credenciais WAM / Entra ID...", "INFO")
+        self.btn_wam_fix.configure(state="disabled")
+        threading.Thread(target=self._quick_wam_fix_worker, daemon=True).start()
+
+    def _quick_wam_fix_worker(self):
+        try:
+            ok = mod_config.corrigir_credenciais_wam_entra()
+            if ok:
+                self.log("[OK] Correção WAM / Entra ID concluída.", "OK")
+                messagebox.showinfo("Sucesso", "Credenciais WAM / Entra ID corrigidas!\n\nRECOMENDADO: Reiniciar o computador para concluir.")
+            else:
+                self.log("[AVISO] Correção concluída com avisos. Verifique o log.", "AVISO")
+                messagebox.showwarning("Atenção", "Correção concluída com avisos.\nVerifique o log para detalhes.\n\nRECOMENDADO: Reiniciar o computador.")
+        except Exception as e:
+            self.log(f"[ERRO] Falha ao corrigir WAM/Entra ID: {e}", "ERRO")
+            messagebox.showerror("Erro", f"Falha ao corrigir credenciais:\n{e}")
+        finally:
+            self.after(0, lambda: self.btn_wam_fix.configure(state="normal"))
 
 if __name__ == "__main__":
     app = CPFani_GUI()

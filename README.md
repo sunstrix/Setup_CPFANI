@@ -1,17 +1,25 @@
-# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal) — **v6.5.0**
+# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal) — **v6.6.0**
 
 ![OS](https://img.shields.io/badge/OS-Windows_10_%7C_11-blue?style=flat&logo=windows)
 ![Python](https://img.shields.io/badge/Python-3.12+-yellow?style=flat&logo=python)
 ![PowerShell](https://img.shields.io/badge/PowerShell-Automated-5391FE?style=flat&logo=powershell)
 ![Status](https://img.shields.io/badge/Status-Produ%C3%A7%C3%A3o-success)
 ![Tests](https://img.shields.io/badge/Tests-pytest-green?style=flat)
-![Version](https://img.shields.io/badge/Version-6.5.0-blueviolet?style=flat)
+![Version](https://img.shields.io/badge/Version-6.6.0-blueviolet?style=flat)
 
 Ferramenta de provisionamento **zero-touch** e otimização extrema para transformar instalações limpas do Windows em estações corporativas blindadas (PDVs/Balcões) ou otimizar computadores pessoais em minutos.
 
 O projeto automatiza instalação de softwares, aplica políticas de segurança, remove bloatware, configura tarefas de resiliência e gera inventário de hardware com envio opcional ao Google Drive.
 
 ---
+
+## 🆕 **Novidades da v6.6.0**
+
+| Área | Mudança |
+|------|---------|
+| **🔐 Acesso Remoto** | **Configuração unificada de senha** para AnyDesk, RustDesk e TeamViewer via `settings.json` (`remote_access.default_password`). Checkbox "Aplicar Senha de Acesso Remoto" no provisionamento (marcado por padrão) + botão ação rápida **"Definir Senha Remota (AnyDesk/RustDesk)"** na GUI. AnyDesk via `--set-password` (stdin), RustDesk via `--password`, TeamViewer: aviso informativo (sem CLI oficial pós-instalação). |
+| **🔧 Correção WAM / Entra ID** | Nova função `corrigir_credenciais_wam_entra()` com 4 etapas completas: (1) `taskkill` processos AAD Broker/TokenBroker, (2) limpeza cache `%LOCALAPPDATA%\Packages\Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy` (+ perfis elevados), (3) `cmdkey /delete` para `MicrosoftOffice16_Data:ADAL` e `WindowsLive:target=virtualapp/didlogical` (suporta PT-BR e EN-US), (4) `dsregcmd /refreshprt` + `/forcerecovery`. Checkbox opcional no deploy + botão **"Corrigir Credenciais WAM / Entra ID"** na aba Inventário/Manutenção. Recomenda reinício ao final. |
+| **🧪 Testes** | Novo arquivo `tests/test_remote_access_wam.py` com cobertura unitária para ambas funcionalidades (detecção de caminhos, montagem comandos, parsing `cmdkey` PT-BR/EN-US, fluxo 4 etapas). |
 
 ## 🆕 **Novidades da v6.5.0**
 
@@ -45,6 +53,36 @@ O projeto automatiza instalação de softwares, aplica políticas de segurança,
 - **Self-Healing/Watchdog** (`CPFANI_Watchdog`): mantém wallpaper corporativo e serviços de suporte (AnyDesk) ativos a cada 10s.
 - Tarefas agendadas opcionais: manutenção de rede (08:00), atualizador de software (logon), reinício diário (21:00).
 - **Snapshot diário automático** (`CPFANI_SnapshotDiario`): execução às 11:00 como `SYSTEM`, independente do deploy completo.
+
+### 🔐 Senha de Acesso Remoto Unificada (v6.6.0+)
+- **Configuração centralizada** em `settings.json` → `remote_access`:
+  ```json
+  "remote_access": {
+    "default_password": "@CpFanisuport3",
+    "apply_on_deploy": true,
+    "enable_anydesk": true,
+    "enable_rustdesk": true,
+    "enable_teamviewer_notice": true
+  }
+  ```
+- **No Deploy**: Checkbox **"Aplicar Senha de Acesso Remoto (AnyDesk/RustDesk)"** (marcado por padrão) executa automaticamente após instalação dos softwares.
+- **Ação Rápida**: Botão **"Definir Senha Remota (AnyDesk/RustDesk)"** na aba Provisionamento para aplicar sob demanda.
+- **AnyDesk**: Detecta em `C:\Program Files (x86)\AnyDesk\AnyDesk.exe`, `C:\Program Files\AnyDesk\AnyDesk.exe` ou via PATH/Registro. Define senha silenciosamente: `echo '<senha>' | AnyDesk.exe --set-password`.
+- **RustDesk**: Detecta em `C:\Program Files\RustDesk\rustdesk.exe`, `%LOCALAPPDATA%\RustDesk\rustdesk.exe` e perfis de usuários. Executa: `rustdesk.exe --password <senha>`.
+- **TeamViewer**: Apenas aviso informativo (não possui CLI oficial pós-instalação). Senha deve ser configurada no instalador (`/password=SENHA`) ou via Management Console/Policy.
+- **Segurança**: Senha mascarada como `***` nos logs. Fallback seguro para `@CpFanisuport3` se não configurada.
+
+### 🔧 Correção de Credenciais WAM / Entra ID (v6.6.0+)
+- **Função**: `corrigir_credenciais_wam_entra()` — resolve falhas de autenticação no Office/OneDrive/Teams causadas por cache corrompido do WAM (Web Account Manager).
+- **4 Etapas Completas**:
+  1. **Encerrar processos**: `taskkill /f /im Microsoft.AAD.BrokerPlugin.exe` + `TokenBroker.exe` (ignora erro se não rodando).
+  2. **Limpar cache AAD Broker**: Remove conteúdo de `%LOCALAPPDATA%\Packages\Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy\AC\TokenBroker\Accounts\*.*` e `LocalState\*.*`. **Melhoria**: também varre perfis ativos em `C:\Users\*` se executando elevado.
+  3. **Remover credenciais `cmdkey`**: `cmdkey /list` → filtra `MicrosoftOffice16_Data:ADAL` e `WindowsLive:target=virtualapp/didlogical` (suporta saídas **PT-BR** "Alvo:" e **EN-US** "Target:") → `cmdkey /delete:<target>` para cada.
+  4. **Forçar registro do dispositivo**: `dsregcmd /refreshprt` + `dsregcmd /forcerecovery` (registra exit codes no log).
+- **Integração GUI**:
+  - Checkbox opcional **"Limpar Cache Credenciais WAM / Entra ID"** (desmarcado por padrão) na seção de tarefas do deploy.
+  - Botão dedicado **"Corrigir Credenciais WAM / Entra ID"** na aba **Inventário & Drive** → card "Manutenção: Credenciais WAM / Entra ID".
+- **Recomendação**: Reiniciar o computador após execução para concluir a aplicação.
 
 ---
 
