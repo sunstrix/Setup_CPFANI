@@ -1,5 +1,72 @@
 {
-  "_comment": "Configuracoes ativas do Setup CP Fani. Apenas as secoes 'apps', 'bloatware_remove' e 'drivers' sao lidas pelo codigo. As demais opcoes (timeouts, paths, security, etc.) estao atualmente hardcoded nos scripts.",
+  "_comment": "Configurações centralizadas do Setup CP Fani v6.4.0. Todas as chaves abaixo são lidas pelo código com fallback seguro.",
+  "version": "6.4.0",
+  "base_paths": {
+    "script_dir": "C:\\Scripts",
+    "logs_dir": "C:\\Scripts\\Logs",
+    "scripts_dir": "C:\\Scripts\\scripts",
+    "credentials_dir": "C:\\Scripts\\credentials",
+    "resources_dir": "resources"
+  },
+  "google_drive": {
+    "folder_id": "1EldWrM7U2tP4SPoGczMJyNdIIIcCsX3d",
+    "credentials_file": "credentials/oauth2_credentials.json",
+    "token_file": "credentials/token.pickle",
+    "scopes": ["https://www.googleapis.com/auth/drive"],
+    "auth_timeout_seconds": 120,
+    "precheck_enabled": false
+  },
+  "snapshot": {
+    "schedule_time": "11:00",
+    "schedule_task_name": "CPFANI_SnapshotDiario",
+    "schedule_user": "SYSTEM",
+    "schedule_privilege": "highest",
+    "info_file": "cpfani_snapshot_info.json",
+    "local_output_dir": "C:\\Scripts"
+  },
+  "timeouts": {
+    "network_ping_seconds": 10,
+    "subprocess_default_seconds": 30,
+    "subprocess_long_seconds": 300,
+    "chocolatey_install_seconds": 300,
+    "office_install_seconds": 1800,
+    "windows_update_seconds": 1800,
+    "download_timeout_seconds": 300,
+    "gpupdate_seconds": 60
+  },
+  "retry": {
+    "max_retries": 3,
+    "retry_delay_seconds": 3,
+    "chocolatey_max_retries": 2
+  },
+  "hashes": {
+    "python_installer_sha256": "1206721601A62C925D4E4A0DCFC371E88F2DDBE8C0C07962EBB2BE9B5BDE4570",
+    "python_installer_sha256_alt": "8CF125093341AF86F287F95B8952D24336B6A36656EE6ADCA9E9EF06143027BC",
+    "chocolatey_install_sha256": "44E045ED5350758616D664C5AF631E7F2CD10165F5BF2BD82CBF3A0BB8F63462",
+    "wallpaper_sha256_env": "CPFANI_WALLPAPER_SHA256",
+    "flameshot_sha256_env": "CPFANI_FLAMESHOT_MSI_SHA256",
+    "anydesk_sha256_env": "CPFANI_ANYDESK_SHA256",
+    "office_setup_sha256_env": "CPFANI_OFFICE_SETUP_SHA256"
+  },
+  "urls": {
+    "python_download": "https://www.python.org/ftp/python/3.12.7/python-3.12.7-amd64.exe",
+    "chocolatey_install": "https://community.chocolatey.org/install.ps1",
+    "wallpaper_primary": "https://drive.google.com/uc?export=download&id=1K5SWWH1dJL0qETRKAVdJtc8-Wi39G83G",
+    "wallpaper_fallback": "https://github.com/sunstrix/Setup_CPFANI/raw/main/resources/wallpaper_cpfani.jpg",
+    "ntp_servers": ["a.ntp.br", "b.ntp.br", "c.ntp.br"],
+    "win11debloat_repo": "https://github.com/Raphire/Win11Debloat",
+    "win11debloat_raw": "https://raw.githubusercontent.com/Raphire/Win11Debloat/main"
+  },
+  "win11debloat": {
+    "enabled": true,
+    "preserve_onedrive": true,
+    "preserve_quick_assist": true,
+    "preserve_wallpaper_lockscreen": true,
+    "script_name": "Win11Debloat.ps1",
+    "local_copy_path": "C:\\Scripts\\scripts\\Win11Debloat.ps1",
+    "execution_policy": "Bypass",
+    "parameters": "-AllUsers -NoBloat -NoTelemetry -NoTasks -NoServices -NoScheduledTasks -NoShortcuts -NoStartMenu -NoEdge -NoOneDrive:$false -NoQuickAssist:$false"
+  },
   "apps": {
     "choco": [
       "googlechrome",
@@ -59,5 +126,66 @@
     "hp": "hp-support-assistant",
     "asus": "myasus",
     "acer": "acer-care-center"
-  }
+  },
+  "office": {
+    "office2021_setup": "resources/setup.exe",
+    "office2021_config": "resources/configuration.xml",
+    "onlyoffice_package": "onlyoffice-desktopeditors"
+  },
+  "firewall": {
+    "enable_file_printer_sharing": true,
+    "profiles": ["private", "domain"],
+    "smb_rpc_whitelist_only": true
+  },
+  "security": {
+    "disable_telemetry": true,
+    "disable_windows_hello": true,
+    "disable_workplace_join": true,
+    "disable_content_delivery": true,
+    "disable_game_dvr": true,
+    "disable_snipping_tool": true,
+    "disable_xbox_services": true,
+    "dark_theme_enforced": true
+  },
+  "scheduled_tasks": {
+    "watchdog": {
+      "name": "CPFANI_Watchdog",
+      "trigger": "onlogon",
+      "time": null
+    },
+    "daily_reboot": {
+      "name": "CPFANI_ReinicioDiario",
+      "trigger": "daily",
+      "time": "21:00"
+    },
+    "network_maintenance": {
+      "name": "CPFANI_ManutencaoRede",
+      "trigger": "daily",
+      "time": "08:00"
+    },
+    "software_updater": {
+      "name": "CPFANI_InstalarTudo",
+      "trigger": "onlogon",
+      "time": null
+    },
+    "daily_snapshot": {
+      "name": "CPFANI_SnapshotDiario",
+      "trigger": "daily",
+      "time": "11:00"
+    }
+  },
+  "monitor_serials_invalid": [
+    "", "0", "n/a", "na", "-", "--", "null", "none",
+    "sem série", "sem serie", "sem sn", "s/n", "sn",
+    "desconhecido", "unknown", "to be filled by o.e.m.",
+    "to be filled", "default string", "not available",
+    "00000000", "0000000000",
+    "16843009", "01010101", "10101010", "ffffffff", "ffff",
+    "123456789", "1234567890", "0123456789", "987654321", "123456",
+    "11111111", "99999999", "000000000000",
+    "serial", "serialnumber", "serial number",
+    "system serial number", "chassis serial number",
+    "not specified", "no serial", "invalid", "empty", "placeholder",
+    "oem", "test"
+  ]
 }

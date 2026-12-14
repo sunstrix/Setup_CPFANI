@@ -1,51 +1,50 @@
-# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal)
+# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal) — **v6.4.0**
 
 ![OS](https://img.shields.io/badge/OS-Windows_10_%7C_11-blue?style=flat&logo=windows)
 ![Python](https://img.shields.io/badge/Python-3.12+-yellow?style=flat&logo=python)
 ![PowerShell](https://img.shields.io/badge/PowerShell-Automated-5391FE?style=flat&logo=powershell)
-![Status](https://img.shields.io/badge/Status-Produção-success)
+![Status](https://img.shields.io/badge/Status-Produ%C3%A7%C3%A3o-success)
+![Tests](https://img.shields.io/badge/Tests-pytest-green?style=flat)
 
-Ferramenta de provisionamento zero-touch e otimização extrema para transformar instalações limpas do Windows em estações corporativas blindadas (PDVs/Balcões) ou otimizar computadores pessoais em minutos.
+Ferramenta de provisionamento **zero-touch** e otimização extrema para transformar instalações limpas do Windows em estações corporativas blindadas (PDVs/Balcões) ou otimizar computadores pessoais em minutos.
 
 O projeto automatiza instalação de softwares, aplica políticas de segurança, remove bloatware, configura tarefas de resiliência e gera inventário de hardware com envio opcional ao Google Drive.
 
-A partir da versão **6.1.0**, o sistema também possui:
+---
 
-- Snapshot de hardware **agendado diariamente às 11:00**.
-- Script independente `run_snapshot_only.py`.
-- Campo `Origem` no snapshot (`Deploy Manual` / `Agendamento Automatico`).
-- Coleta ampliada de impressoras (instaladas + dispositivos POS/térmicos brutos via PnP).
-- Autenticação Google Drive OAuth2 mais robusta (token por máquina, validação de token corrompido, timeout no login, modo não interativo para tarefa agendada, pré-checagem opcional e aviso claro quando o snapshot fica somente local).
+## 🆕 **Novidades da v6.4.0**
 
-A partir da versão **6.2.0**, o sistema também possui:
-
-- **ID único por monitor** (`ID_Unico`) com regra de geração para monitores sem serial.
-- **Rótulo duplo** na seção de monitores (`Numero_de_Serie` + `Nº de Série`) para compatibilidade total com o **Dashboard-TI**.
-- Contagem de monitores no Dashboard consistente com a frota (sem descarte por serial ausente ou duplicado).
+| Área | Mudança |
+|------|---------|
+| **🗑️ Debloat** | **Removido `mod_kudu.py`** (legado). Integrado **Win11Debloat** (`Raphire/Win11Debloat`) como engine oficial de limpeza, com flags para **preservar OneDrive, Quick Assist e Wallpaper/Lockscreen**. |
+| **⚙️ Config** | **Centralização total** no `settings.json`: paths, timeouts, URLs, hashes, parâmetros do Win11Debloat, agendamentos, seriais inválidos. Fallbacks seguros no código. |
+| **📁 Estrutura** | Scripts PowerShell extraídos para `scripts/` → copiados para `C:\Scripts\scripts\` com **hash sidecar SHA256** validado antes de agendar. |
+| **🔄 DRY** | Autenticação Google Drive, verificação SHA256, parsers de hardware (`_parse_monitors`, `_parse_printers`, `_normalize_snapshot_text`) **unificados em `mod_config.py`**. `gui.py` e `run_snapshot_only.py` importam diretamente. |
+| **🧪 Testes** | Suite **pytest** em `tests/test_snapshot_parser.py` com fixtures de snapshots reais (monitores com/sem serial, duplicados, POS/ESC-POS, legacy). Garante compatibilidade com `Dashboard-TI`. |
+| **🔢 Versionamento** | Arquivo único `version.py` (`__version__ = "6.4.0"`) consumido por todos os módulos (`.bat` lê dinamicamente). |
+| **🔐 Segurança** | `.gitignore` atualizado: bloqueia `credentials/*.json`, `credentials/*.pickle`, `token.pickle`, `oauth2_credentials.json`. Adicionado `credentials/oauth2_credentials.example.json` como template. |
+| **📦 Modernização** | `pyproject.toml` com dependências, pytest, ruff, pyright. |
 
 ---
 
 ## ✨ Recursos Principais
 
 ### 🛡️ Segurança e Privacidade
-
 - Conformidade LGPD: desativa telemetria e reduz coleta de dados em segundo plano.
 - Blindagem de logon: bloqueia Windows Hello/Biometria quando habilitado.
 - Firewall inteligente: restringe SMB/RPC conforme política selecionada.
 - Tela de bloqueio corporativa: aplica wallpaper/lockscreen via GPO + PersonalizationCSP.
-- Remoção agressiva de bloatware: remove aplicativos pré-instalados indesejados.
+- **Remoção de bloatware em duas camadas**: nativa (lista `settings.json`) + **Win11Debloat** (engine comunitária, flags de preservação).
 
 ### ⚡ Otimização e Instalação
-
 - Instalação silenciosa via Chocolatey, com fallback para WinGet quando necessário.
-- Gestão de drivers: fabricante (Dell/HP/Lenovo) ou Windows Update.
+- Gestão de drivers: fabricante (Dell/HP/Lenovo/ASUS/Acer) ou Windows Update.
 - Smart install do Flameshot: compara versão do Chocolatey com a release mais recente do GitHub e valida hash SHA256 antes de instalar.
 
 ### 🤖 Automação e Resiliência
-
-- Self-Healing/Watchdog: mantém wallpaper corporativo e serviços de suporte ativos.
-- Tarefas agendadas opcionais: manutenção de rede, atualizador de software e reinício diário.
-- Snapshot diário automático: tarefa `CPFANI_SnapshotDiario`, execução às 11:00 como `SYSTEM`, independente do deploy completo.
+- **Self-Healing/Watchdog** (`CPFANI_Watchdog`): mantém wallpaper corporativo e serviços de suporte (AnyDesk) ativos a cada 10s.
+- Tarefas agendadas opcionais: manutenção de rede (08:00), atualizador de software (logon), reinício diário (21:00).
+- **Snapshot diário automático** (`CPFANI_SnapshotDiario`): execução às 11:00 como `SYSTEM`, independente do deploy completo.
 
 ---
 
@@ -53,63 +52,40 @@ A partir da versão **6.2.0**, o sistema também possui:
 
 O snapshot gera um arquivo com identificador único baseado preferencialmente no MAC ativo, com fallback para `ProcessorId`.
 
-Nome do arquivo:
-
-```text
+**Nome do arquivo:**
+```
 CPFANI_Hardware_Snapshot_{ID}.txt
 ```
 
-Local padrão de geração:
+**Local padrão:** `C:\Scripts\`
 
-```text
-C:\Scripts\
-```
-
-Conteúdo coletado:
-
-- Local, usuário e origem da geração.
-- Nome do computador, modelo do sistema, processador, memória RAM, versão do Windows e serial da BIOS.
+**Conteúdo coletado:**
+- Local, usuário e origem da geração (`Deploy Manual` / `Agendamento Automatico`).
+- Nome do computador, modelo do sistema, processador, memória RAM, versão do Windows, serial da BIOS.
 - ID único por MAC/ProcessorId.
-- AnyDesk ID e TeamViewer ID.
-- Monitores (com `ID_Unico` — veja a seção específica abaixo).
-- Impressoras instaladas e adaptadores de rede.
-- Seção `IMPRESSORAS DETECTADAS`: impressoras via `Win32_Printer` + dispositivos POS/térmicos brutos via `Get-PnpDevice`.
-
-Exemplo de origem no snapshot:
-
-```text
-Origem  : Deploy Manual
-```
-
-ou:
-
-```text
-Origem  : Agendamento Automatico
-```
+- AnyDesk ID, TeamViewer ID, **RustDesk ID**.
+- **Monitores** com `ID_Unico` (regra: serial válido → serial; inválido → `SEM-SN-<PC_ID>-M<n>`; duplicado → `-D2`, `-D3`).
+- **Rótulo duplo** para compatibilidade total: `Numero_de_Serie` (legacy) + `Nº de Série` (Dashboard-TI).
+- Impressoras instaladas (Win32_Printer) + **dispositivos POS/térmicos brutos** via PnP (ESC/POS, Elgin, Bematech, Epson, Zebra, Diebold, Sweda).
+- Adaptadores de rede.
 
 ---
 
-## 🖥️ Identificação Única de Monitores (V6.2.0)
+## 🖥️ Identificação Única de Monitores (v6.2.0+)
 
-### Problema que motivou a mudança
-
-O **Dashboard-TI** (repositório `sunstrix/Dashboard-TI`) exibia **menos monitores do que PCs**. A causa era dupla:
-
-1. Monitores sem serial válido (WMI retorna vazio) eram **descartados** pelo filtro de seriais inválidos do Dashboard (`N/A`, `0`, `-`, `null`, `s/n` etc.).
+### Problema Resolvido
+O **Dashboard-TI** (`sunstrix/Dashboard-TI`) exibia **menos monitores que PCs** porque:
+1. Monitores sem serial válido (WMI retorna vazio) eram **descartados** pelo filtro do Dashboard (`N/A`, `0`, `-`, `null`, `s/n`).
 2. Seriais duplicados eram **colapsados** pela deduplicação global por `Serial_Monitor`.
 
-### Regra de geração do `ID_Unico`
+### Regra do `ID_Unico` (`mod_config._gerar_ids_unicos_monitores`)
+| Situação | `ID_Unico` |
+|----------|------------|
+| Serial válido e único na máquina | Serial real (ex: `105NTMX2A775`) |
+| Serial inválido/vazio (em `SERIAIS_INVALIDOS_MONITOR`) | `SEM-SN-<PC_ID>-M<n>` |
+| Serial duplicado na mesma máquina | Serial + sufixo `-D2`, `-D3`... |
 
-Cada monitor recebe um identificador único, calculado em `mod_config.py :: _gerar_ids_unicos_monitores()`:
-
-| Situação | Valor do `ID_Unico` |
-|---|---|
-| Serial válido e único na máquina | O próprio serial real (ex: `105NTMX2A775`) |
-| Serial inválido/vazio | `SEM-SN-<PC_ID>-M<n>` (PC_ID = MAC/ProcessorId, `n` = posição do monitor) |
-| Serial duplicado dentro da mesma máquina | Serial + sufixo `-D2`, `-D3`... |
-
-### Formato da seção de monitores (rótulo duplo)
-
+### Formato da Seção de Monitores
 ```text
 ============================================================
  PERIFÉRICOS — MONITORES
@@ -129,49 +105,36 @@ Cada monitor recebe um identificador único, calculado em `mod_config.py :: _ger
 ```
 
 ### Compatibilidade
+| Consumidor | Campo Lido | Comportamento |
+|------------|------------|---------------|
+| **Dashboard-TI** (`parser.py`) | `Nº de Série` (regex `N[º°.]?\s*de\s*S[ée]rie`) | Recebe valor **único e válido** — nada descartado nem colapsado |
+| **GUI / Planilha xlsx** (legado) | `Numero_de_Serie` | Continua lendo serial bruto do WMI |
+| **Snapshots antigos** | `Numero_de_Serie` | Parsing com fallback — não quebra |
 
-| Consumidor | Campo lido | Comportamento |
-|---|---|---|
-| **Dashboard-TI** (`parser.py`) | `Nº de Série` (regex `N[º°.]?\s*de\s*S[ée]rie`) | Agora sempre recebe um valor **único e válido** — nada é descartado nem colapsado |
-| **GUI / planilha xlsx** (legado) | `Numero_de_Serie` | Continua lendo o serial bruto do WMI |
-| **Snapshots antigos** | `Numero_de_Serie` | Parsing com fallback — nada quebra |
-
-> **Nota:** a contagem de monitores no Dashboard só reflete a frota completa **após cada PC regenerar o snapshot** ao menos uma vez com a V6.2.0 (via deploy, botão "GERAR APENAS SNAPSHOT" ou tarefa diária `CPFANI_SnapshotDiario`).
+> **Nota:** A contagem de monitores no Dashboard só reflete a frota completa **após cada PC regenerar o snapshot** ao menos uma vez com v6.2.0+ (via deploy, botão "GERAR APENAS SNAPSHOT" ou tarefa diária `CPFANI_SnapshotDiario`).
 
 ---
 
 ## 🗓️ Snapshot Agendado Diário
 
-A tarefa criada é:
+**Tarefa:** `CPFANI_SnapshotDiario`
+- **Horário:** 11:00
+- **Usuário:** SYSTEM
+- **Privilégio:** highest
+- **Tipo:** daily
 
-```text
-CPFANI_SnapshotDiario
+**Executa indiretamente:**
 ```
-
-Configuração:
-
-```text
-Horário: 11:00
-Usuário: SYSTEM
-Privilégio: highest
-Tipo: daily
-```
-
-Ela executa indiretamente:
-
-```text
 run_snapshot_only.py --scheduled
 ```
 
-Comportamento importante:
+**Comportamento importante:**
+- Em modo agendado, **não abre navegador**.
+- Se token do Google Drive válido → tenta renovar/enviar silenciosamente.
+- Se token ausente/expirado/corrompido → snapshot salvo localmente, upload ignorado, task não trava.
 
-- Em modo agendado, o script **não abre navegador**.
-- Se o token do Google Drive estiver válido, tenta renovar/enviar silenciosamente.
-- Se o token estiver ausente/expirado/corrompido: o snapshot é salvo localmente, o upload é ignorado e a tarefa não fica travada aguardando login.
-
-Logs do snapshot agendado:
-
-```text
+**Logs:**
+```
 C:\Scripts\Logs\cpfani_snapshot_diario.log
 ```
 
@@ -179,246 +142,249 @@ C:\Scripts\Logs\cpfani_snapshot_diario.log
 
 ## 🖨️ Coleta Completa de Impressoras
 
-A coleta foi pensada para PDVs e balcões, cobrindo impressoras comuns e impressoras térmicas/POS.
+### Impressoras Instaladas
+Via `Get-CimInstance Win32_Printer`: nome, driver, porta, padrão, status, compartilhamento, tipo de conexão (`REDE`, `USB`, `SERIAL`, `PARALELA`, `LOCAL`).
 
-### Impressoras instaladas
-
-Coleta via `Get-CimInstance Win32_Printer`, capturando nome, driver, porta, padrão, status, compartilhamento e tipo de conexão (`REDE`, `USB`, `SERIAL`, `PARALELA`, `LOCAL`).
-
-### Dispositivos POS brutos
-
-Coleta adicional via `Get-PnpDevice -Class Ports` e `Get-PnpDevice -Class USB`, filtrando palavras-chave típicas de impressoras térmicas/POS (`Printer`, `POS`, `Thermal`, `ESC`, `Elgin`, `Bematech`, `Epson`, `Zebra`, `Diebold`, `Sweda`). Isso detecta térmicas usadas diretamente pelo PDV via ESC/POS, mesmo sem driver Windows instalado.
+### Dispositivos POS Brutos
+Via `Get-PnpDevice -Class Ports` e `Get-PnpDevice -Class USB`, filtrando palavras-chave: `Printer`, `POS`, `Thermal`, `ESC`, `Elgin`, `Bematech`, `Epson`, `Zebra`, `Diebold`, `Sweda`. Detecta térmicas usadas diretamente pelo PDV via ESC/POS, **mesmo sem driver Windows**.
 
 ---
 
 ## ☁️ Google Drive OAuth2 Robusto
 
-O envio do snapshot para o Google Drive usa OAuth2 com aplicativo desktop. Não depende de Google Drive Desktop.
+**Credenciais:** `credentials/oauth2_credentials.json` (compartilhado entre máquinas)
+**Token por máquina:** `C:\Scripts\credentials\token.pickle` (**não commitado**)
 
-### Credenciais
-
-Arquivo de credenciais OAuth2:
-
-```text
-credentials/oauth2_credentials.json
-```
-
-Esse arquivo pode ser o mesmo para todas as máquinas.
-
-### Token por máquina
-
-O token autenticado é salvo em:
-
-```text
-C:\Scripts\credentials\token.pickle
-```
-
-Importante:
-
-- O token **não deve** ser salvo dentro do repositório.
-- O token **não deve** ser commitado.
-- Cada máquina deve ter seu próprio token.
-
-### Validações implementadas
-
-- Verificação se o `token.pickle` é uma instância válida de `Credentials`.
-- Remoção automática de token corrompido.
-- Renovação de token expirado com try/except amplo.
-- Timeout no login interativo.
-- Logs claros quando a reautenticação for necessária.
+**Validações:**
+- Verifica se `token.pickle` é instância válida de `Credentials`.
+- Remove automaticamente token corrompido.
+- Renova token expirado com try/except amplo.
+- Timeout no login interativo (120s).
+- Logs claros quando reautenticação necessária.
 - Modo não interativo para execução agendada como SYSTEM.
-- Aviso visual na GUI quando o snapshot não for enviado ao Drive.
-
-### Pré-checagem opcional
-
-Na GUI existe a opção **"Verificar Google Drive antes de iniciar"**. Se marcada, o deploy tenta validar o Drive antes de aplicar branding, segurança, firewall, bloatware etc. Se falhar, o técnico pode cancelar o deploy, continuar sem upload ou gerar snapshot apenas localmente.
+- Aviso visual na GUI quando snapshot fica só local.
+- **Pré-checagem opcional** na GUI antes do deploy.
 
 ---
 
-## 🏗️ Arquitetura do Projeto
+## 🏗️ Arquitetura do Projeto (v6.4.0)
 
 | Arquivo | Descrição |
-|---|---|
-| `EXECUTAR.bat` | Launcher principal. Valida privilégios, prepara ambiente, instala dependências e inicia a GUI. |
-| `gui.py` | Interface gráfica em CustomTkinter. Permite selecionar políticas, executar deploy, gerar snapshot isolado e verificar a tarefa de snapshot. |
-| `mod_config.py` | Núcleo de configuração. Aplica políticas, firewall, branding, watchdog, snapshot, scheduler de snapshot, coleta ampliada de impressoras e ID único de monitores. |
-| `mod_instalar.py` | Motor de instalação. Usa Chocolatey, WinGet e PowerShell para softwares e drivers. |
-| `run_snapshot_only.py` | Script independente para gerar somente o snapshot, sem deploy. Usado manualmente ou pela tarefa diária. |
-| `settings.json` | Dicionário de aplicativos e bloatware. |
-| `manutencao_rede.bat` | Script auxiliar para correção de DHCP/IP e cache DNS. |
-| `instalar_tudo.ps1` | Script agendável para atualização de aplicativos. |
-| `update_checker.ps1` | Script opcional/legado para atualizações automáticas. |
-| `mod_kudu.py` | Módulo opcional de limpeza nativa. Manter somente se ainda for utilizado em fluxos externos. |
-| `patch_drive.py` | Script legado de patch do Drive. Nas versões atuais a autenticação é nativa em `mod_config.py`/`gui.py`. |
-| `credentials/oauth2_credentials.json` | Credenciais OAuth2 do aplicativo desktop Google. |
-| `resources/logo_cpfani.png` | Logo opcional exibida na GUI. |
-| `resources/wallpaper_cpfani.jpg` | Wallpaper corporativo usado por branding/lockscreen. |
-| `.gitignore` | Impede commit de token, logs e artefatos locais. |
+|---------|-----------|
+| `EXECUTAR.bat` | Launcher principal. Valida admin, prepara ambiente, instala Python/Choco/PIP, inicia GUI. |
+| `gui.py` | Interface CustomTkinter. Orquestra deploy, snapshot, tasks. **Importa tudo de `mod_config`**. |
+| `mod_config.py` | **Núcleo único**: políticas, branding, firewall, Win11Debloat, snapshot, scheduler, Google Drive OAuth2, parsers de hardware, IDs únicos de monitores. |
+| `mod_instalar.py` | Motor de instalação (Chocolatey/WinGet/direto). Usa `mod_config.SETTINGS` e timeouts centralizados. |
+| `run_snapshot_only.py` | Script independente para snapshot (manual/agendado). Importa de `mod_config`. |
+| `settings.json` | **Configuração centralizada**: paths, timeouts, URLs, hashes, Win11Debloat, apps, bloatware, drivers, office, firewall, security, tasks, seriais inválidos. |
+| `version.py` | `__version__ = "6.4.0"` — fonte única de verdade. |
+| `scripts/` | Scripts PowerShell extraídos (copiados para `C:\Scripts\scripts\`): `cpfani_watchdog.ps1`, `cpfani_snapshot_diario.ps1`, `cpfani_manutencao_rede.ps1`, `cpfani_instalar_tudo.ps1`. |
+| `manutencao_rede.bat` | Script auxiliar DHCP/DNS (gerado pelo Python). |
+| `instalar_tudo.ps1` | Atualizador de software (logon). |
+| `update_checker.ps1` | Verificador de atualizações do projeto (opcional/legado). |
+| `patch_drive.py` | Script legado de patch — **manter apenas se usado em fluxos externos**. |
+| `credentials/oauth2_credentials.json` | Credenciais OAuth2 Desktop Google. |
+| `credentials/oauth2_credentials.example.json` | Template para documentação (não sensível). |
+| `resources/logo_cpfani.png` | Logo opcional na GUI. |
+| `resources/wallpaper_cpfani.jpg` | Wallpaper corporativo. |
+| `.gitignore` | Bloqueia tokens, logs, caches, `__pycache__`, `.pytest_cache`. |
+| `tests/test_snapshot_parser.py` | Suite pytest: parsers, normalização, IDs únicos, compatibilidade Dashboard. |
 
-### Projeto consumidor
-
+### Projeto Consumidor
 | Repositório | Descrição |
-|---|---|
-| `sunstrix/Dashboard-TI` | Dashboard Streamlit que lê os snapshots do Drive e exibe KPIs de inventário (computadores, monitores, impressoras). Consome o campo `Nº de Série` dos monitores para deduplicação. |
+|-------------|-----------|
+| `sunstrix/Dashboard-TI` | Dashboard Streamlit que lê snapshots do Drive e exibe KPIs. Consome `Nº de Série` dos monitores para deduplicação. |
 
 ---
 
 ## ⚙️ Pré-requisitos
+- Windows 10 ou Windows 11 (x64).
+- Execução como **Administrador**.
+- Internet para dependências, pacotes, NTP, renovação token Drive.
+- Para upload automático: projeto no Google Cloud, Drive API habilitada, OAuth Client ID Desktop, arquivo `credentials/oauth2_credentials.json`.
 
-- Windows 10 ou Windows 11.
-- Execução como Administrador.
-- Internet para instalar dependências, baixar pacotes, sincronizar NTP e renovar token Google Drive quando necessário.
-- Para upload automático: projeto no Google Cloud, Drive API habilitada, OAuth Client ID para Desktop e arquivo `credentials/oauth2_credentials.json`.
-
-O `EXECUTAR.bat` tenta preparar Python e dependências automaticamente.
+O `EXECUTAR.bat` prepara Python e dependências automaticamente.
 
 ---
 
 ## 🚀 Como Usar
 
-### 1. Deploy completo
+### 1. Deploy Completo
+1. Coloque o projeto em disco local, ex: `C:\Scripts\Setup_CPFANI`.
+2. Clique com botão direito em `EXECUTAR.bat` → **Executar como Administrador**.
+3. Aguarde preparação do ambiente.
+4. Na GUI, selecione opções (branding, segurança/LGPD, firewall, bloatware nativo, **Win11Debloat**, softwares, office, drivers, tarefas agendadas, self-healing, pré-checagem Drive).
+5. Clique **EXECUTAR DEPLOY**.
+6. Informe Local e Usuário no modal.
+7. Aguarde conclusão.
 
-1. Coloque o projeto em disco local, por exemplo: `C:\Scripts\Setup_CPFANI`.
-2. Clique com o botão direito em `EXECUTAR.bat` e selecione **Executar como Administrador**.
-3. Aguarde a preparação do ambiente.
-4. Na GUI, selecione as opções desejadas (branding, segurança/LGPD, firewall, bloatware, softwares, office, drivers, tarefas agendadas, self-healing e pré-checagem do Google Drive).
-5. Clique em **EXECUTAR DEPLOY**.
-6. Informe Local e Usuário na janela modal.
-7. Aguarde a conclusão.
+### 2. Gerar Apenas Snapshot (GUI)
+Clique **GERAR APENAS SNAPSHOT** → coleta Local/Usuário → gera snapshot → tenta enviar ao Drive → cria/atualiza task `CPFANI_SnapshotDiario` → atualiza planilhas se houver snapshots no Drive.
 
-### 2. Gerar apenas snapshot pela GUI
-
-Na GUI, clique em **GERAR APENAS SNAPSHOT**. Esse fluxo coleta Local e Usuário, gera o snapshot, tenta enviar ao Drive se configurado, cria/atualiza a tarefa `CPFANI_SnapshotDiario` e atualiza planilhas de inventário quando houver snapshots no Drive.
-
-### 3. Gerar snapshot manualmente via script
-
+### 3. Gerar Snapshot Manual (CLI)
 ```powershell
 python run_snapshot_only.py
 python run_snapshot_only.py --local "14120 - ARPEL SBC" --usuario "Alex"
 python run_snapshot_only.py --scheduled        # modo agendado, sem navegador
-python run_snapshot_only.py --no-scheduler     # não cria/atualiza a tarefa
-python run_snapshot_only.py --interactive      # permite login interativo do Drive
+python run_snapshot_only.py --no-scheduler     # não cria/atualiza task
+python run_snapshot_only.py --interactive      # permite login interativo Drive
 ```
 
-Variáveis de ambiente opcionais:
-
+**Variáveis de ambiente:**
 ```powershell
 $env:CPFANI_SNAPSHOT_LOCAL = "14120 - ARPEL SBC"
 $env:CPFANI_SNAPSHOT_USUARIO = "Alex"
 python run_snapshot_only.py
 ```
 
-### 4. Verificar tarefa de snapshot
-
-Na GUI, clique em **VERIFICAR TASK AGENDADA DE SNAPSHOT**. Ou manualmente:
-
+### 4. Verificar Tarefa de Snapshot
+GUI: botão **VERIFICAR TASK AGENDADA DE SNAPSHOT**. Ou manual:
 ```powershell
 schtasks /query /tn "CPFANI_SnapshotDiario" /fo LIST /v
 ```
 
 ---
 
-## 📅 Tarefas Agendadas
+## 📅 Tarefas Agendadas (v6.4.0)
 
-| Tarefa | Horário/Gatilho | Criada quando |
-|---|---|---|
-| `CPFANI_Watchdog` | Logon | Deploy com Self-Healing habilitado. |
-| `CPFANI_ReinicioDiario` | Diário 21:00 | Deploy com opção de reinício habilitada. |
-| `CPFANI_ManutencaoRede` | Diário 08:00 | Deploy com manutenção de rede habilitada. |
-| `CPFANI_InstalarTudo` | Logon | Deploy com atualizador habilitado. |
-| `CPFANI_SnapshotDiario` | Diário 11:00 | Deploy completo, snapshot manual ou execução manual do `run_snapshot_only.py`. |
+| Tarefa | Horário/Gatilho | Criada Quando |
+|--------|-----------------|---------------|
+| `CPFANI_Watchdog` | Logon | Deploy com Self-Healing |
+| `CPFANI_ReinicioDiario` | Diário 21:00 | Deploy com reinício |
+| `CPFANI_ManutencaoRede` | Diário 08:00 | Deploy com manutenção rede |
+| `CPFANI_InstalarTudo` | Logon | Deploy com atualizador |
+| `CPFANI_SnapshotDiario` | Diário 11:00 | Deploy, snapshot manual, `run_snapshot_only.py` |
+
+Todas rodam como `SYSTEM` com privilégio `highest`. Scripts PowerShell em `C:\Scripts\scripts\` com hash SHA256 validado.
 
 ---
 
 ## 🔎 Diagnóstico e Logs
 
-### Logs principais
-
-```text
+### Logs Principais
+```
 C:\Scripts\Logs\
 ```
+- `cpfani_snapshot_diario.log` — snapshot agendado
+- `cpfani_watchdog.log` — self-healing
+- `DEPLOY_YYYYMMDD_HHMMSS.log` — deploy completo
+- `instalar_tudo.log` / `_erros.log` / `_debug.log` — atualizador
+- `manutencao_rede.log` — manutenção de rede
+- `cleanup_nativo.log` — limpeza (se usado)
 
-Arquivos relevantes:
-
-```text
-cpfani_snapshot_diario.log
-cleanup_nativo.log
+### Snapshot Local
 ```
-
-### Snapshot local
-
-```text
 C:\Scripts\CPFANI_Hardware_Snapshot_*.txt
 ```
 
 ### Token Drive
-
-```text
+```
 C:\Scripts\credentials\token.pickle
 ```
 
 ### Monitores no Dashboard
-
 Se o Dashboard-TI ainda exibir menos monitores que PCs:
-
-1. Confirme que o snapshot foi regenerado com a V6.2.0 (verifique se a seção de monitores contém as linhas `Nº de Série` e `ID_Unico`).
+1. Confirme que o snapshot foi regenerado com v6.2.0+ (verifique se a seção de monitores contém `Nº de Série` e `ID_Unico`).
 2. Verifique no log do snapshot as linhas `Monitor N: serial valido/invalido/duplicado` geradas por `_gerar_ids_unicos_monitores()`.
 3. Aguarde o Dashboard reprocessar os arquivos do Drive.
 
-### Se o snapshot não for enviado ao Drive
-
-A GUI exibirá aviso claro:
-
-```text
+### Snapshot Não Enviado ao Drive
+A GUI exibe aviso claro:
+```
 Snapshot gerado localmente mas NÃO enviado ao Drive.
 Motivo: [erro].
 Arquivo salvo em: [caminho].
 ```
+Causas comuns: `oauth2_credentials.json` ausente; token expirado em execução sem sessão interativa; token corrompido; conta sem permissão na pasta; bibliotecas Google ausentes; firewall/proxy bloqueando Google APIs.
 
-Causas comuns: `oauth2_credentials.json` ausente; token expirado em execução sem sessão interativa; token corrompido; conta Google sem permissão na pasta do Drive; bibliotecas Google ausentes; firewall/proxy bloqueando Google APIs.
+---
+
+## 🧪 Testes Automatizados (pytest)
+
+```bash
+# Instalar dependências de desenvolvimento
+python -m pip install -e .[dev]
+
+# Rodar todos os testes
+pytest
+
+# Rodar com cobertura
+pytest --cov=mod_config --cov-report=term-missing
+
+# Rodar apenas testes de snapshot
+pytest tests/test_snapshot_parser.py -v
+```
+
+**Cobertura dos testes (`tests/test_snapshot_parser.py`):**
+- Normalização de texto (acentos, caracteres especiais, bytes).
+- Parsing de monitores V6.3.0+ (ID_Unico, rótulo duplo, serial inválido → SEM-SN, duplicado → -D2).
+- Parsing legacy (sem ID_Unico, fallback para Numero_de_Serie).
+- Parsing de impressoras (tipo REDE/USB/SERIAL/PARALELA/LOCAL, SNMP).
+- Geração de IDs únicos (válidos, inválidos case-insensitive, duplicados).
+- **Round-trip compatibilidade Dashboard-TI**: seriais únicos, sem valores inválidos conhecidos.
+- Verificação de placeholders EDID/fabricante em `SERIAIS_INVALIDOS_MONITOR`.
+- Validação SHA256.
 
 ---
 
 ## 📦 Dependências
 
 O instalador gerencia automaticamente, mas manualmente:
-
 ```powershell
 python -m pip install customtkinter psutil pillow
 python -m pip install google-api-python-client google-auth-oauthlib google-auth-httplib2 openpyxl
+# Dev
+python -m pip install pytest pytest-cov ruff pyright
 ```
 
 ---
 
 ## 🌍 Modo Corporativo vs. Universal
 
-### Corporativo
-
-Indicado para PDV/loja: firewall restrito, branding, self-healing, snapshot diário e upload centralizado ao Drive.
-
-### Universal
-
-Indicado para máquinas pessoais/clientes externos: desmarque Self-Healing e firewall restrito, mantendo otimização e instalação de softwares. Snapshot pode ser usado opcionalmente.
+| Modo | Indicado Para | Configuração |
+|------|---------------|--------------|
+| **Corporativo** | PDV/Loja | Firewall restrito, branding, self-healing, snapshot diário, upload Drive, **Win11Debloat** |
+| **Universal** | Pessoal/Clientes externos | Desmarque Self-Healing e firewall restrito, mantenha otimização e softwares. Snapshot opcional. |
 
 ---
 
 ## 🔐 Boas Práticas de Repositório
 
-Não commitar:
-
-```text
+**Não commitar:**
+```
 credentials/token.pickle
+credentials/*.json
+credentials/*.pickle
 *.log
+Logs/
 __pycache__/
 *.bak_drive
+*.bak_locais
+.pytest_cache/
 C:\Scripts\*
 ```
 
-O arquivo `credentials/oauth2_credentials.json` pode ser distribuído conforme política interna, mas o token autenticado deve permanecer apenas na máquina.
+O arquivo `credentials/oauth2_credentials.json` pode ser distribuído conforme política interna, mas o **token autenticado deve permanecer apenas na máquina**.
 
 Se um `token.pickle` já foi commitado anteriormente:
-
 1. Remover do repositório.
-2. Revisar histórico se o repositório for público.
+2. Revisar histórico se repositório for público.
 3. Considerar revogar/renovar o OAuth Client.
-4. Garantir que `.gitignore` ignore `credentials/token.pickle`.
+4. Garantir que `.gitignore` ignore `credentials/token.pickle` e `credentials/*.json`.
+
+---
+
+## 📄 Licença
+MIT — Uso livre para fins corporativos e pessoais. Consulte `LICENSE` se existir.
+
+---
+
+## 🤝 Contribuição
+1. Fork → branch → commits atômicos → PR.
+2. Rode `pytest` e `ruff check .` antes de submeter.
+3. Mantenha compatibilidade com formato de snapshot do Dashboard-TI.
+4. Atualize `version.py` e `CHANGELOG.md` (se existir).
+
+---
+
+**Desenvolvido com ❤️ para a equipe CP Fani.**

@@ -1,108 +1,53 @@
-# ============================================
-# Setup_CPFANI - Arquivos Ignorados pelo Git
-# ============================================
-
-# ============================================================
-# ARQUIVOS TEMPORÁRIOS DO SETUP
-# ============================================================
-.setup_lock
-*.lock
-*.tmp
-*.temp
-
-# ============================================================
-# BACKUPS AUTOMÁTICOS
-# ============================================================
-backups/
-settings_backup_*.json
-*.backup
-*.bak
-*.old
-
-# ============================================================
-# CACHE PYTHON
-# ============================================================
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+*.pyc
+*.pyo
 
-# ============================================================
-# AMBIENTES VIRTUAIS PYTHON
-# ============================================================
+# Virtual environments
 venv/
-ENV/
 env/
-.venv
+ENV/
+.venv/
 
-# ============================================================
-# LOGS E ARQUIVOS DE EXECUÇÃO
-# ============================================================
+# Credentials - SENSITIVE - NEVER COMMIT
+credentials/*.json
+credentials/*.pickle
+credentials/token.pickle
+credentials/oauth2_credentials.json
+!credentials/oauth2_credentials.example.json
+
+# Logs
 *.log
-logs/
-C:\Scripts\Logs\
-C:\Scripts\Backups\
+Logs/
+*.log.*
 
-# ============================================================
-# ARQUIVOS DE SISTEMA WINDOWS
-# ============================================================
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
+# Build artifacts
+*.bak_drive
+*.bak_locais
+*.tmp
+*.temp
 
-# ============================================================
-# CONFIGURAÇÕES DE IDE E EDITORES
-# ============================================================
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
-*~
-.project
-.pydevproject
-.settings/
 
-# ============================================================
-# ARQUIVOS DE CONFIGURAÇÃO LOCAL (SENSÍVEIS)
-# ============================================================
-config_local.json
-*.local.json
+# OS
+Thumbs.db
+.DS_Store
 
-# ============================================================
-# ARQUIVOS DE INSTALAÇÃO TEMPORÁRIOS
-# ============================================================
-installer_temp/
-downloads_temp/
-*.msi
-*.exe
-!Setup_CPFANI.exe
+# Test caches
+.pytest_cache/
+.coverage
+htmlcov/
 
-# ============================================================
-# ARQUIVOS GERADOS DURANTE EXECUÇÃO
-# ============================================================
-CPFANI_Hardware_Snapshot_*.txt
-battery_report.html
-drive_import_check.py
-drive_upload_test.py
-fix_locais.py
-gui.py.bak_drive
-gui.py.bak_locais
-historico_desatualizado_17466_ver09_07_2026-1779898678074_-1784309181131.pdf
-mod_config.py.bak_drive
+# Local execution paths (machine-specific)
+C:\Scripts\*
+
+# Distribution packages
+dist/
+build/
+*.egg-info/

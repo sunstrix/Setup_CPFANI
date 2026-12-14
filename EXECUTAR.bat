@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 1252 >nul
-title SETUP CPFANI V5.9.3
+title SETUP CPFANI V6.4.0
 
 if not defined SCRIPT_DIR set "SCRIPT_DIR=C:\Scripts"
 set "LOG_DIR=%SCRIPT_DIR%\Logs"
@@ -36,7 +36,7 @@ if not exist "!LOG_FILE!" (
 )
 
 call :log "========================================"
-call :log "SETUP CPFANI V5.9.3 - DEBUG MODE"
+call :log "SETUP CPFANI V6.4.0 - Win11Debloat + DRY"
 call :log "Data: %date% %time%"
 call :log "SCRIPT_DIR: %SCRIPT_DIR%"
 call :log "LOG_DIR: !LOG_DIR!"
@@ -88,34 +88,34 @@ if not defined PYTHON_CMD set "PYTHON_CMD=python"
 if "!PYTHON_OK!"=="0" (
     call :log "[INFO] Python nao encontrado ou stub invalido da Microsoft Store. Baixando e instalando..."
     set "PYTHON_INSTALLER=%TEMP%\python_installer.exe"
-    call :log "[DEBUG] Linha 4 - Antes do curl"
+    call :log "[DEBUG] Baixando Python 3.12.7..."
     !CURL_CMD! -L --fail --max-time 300 --retry 3 -o "!PYTHON_INSTALLER!" "https://www.python.org/ftp/python/3.12.7/python-3.12.7-amd64.exe" 2>> "!LOG_FILE!"
     set "RC=!ERRORLEVEL!"
-    call :log "[DEBUG] Linha 5 - Depois do curl, RC: !RC!"
+    call :log "[DEBUG] curl RC: !RC!"
     if !RC! NEQ 0 (
         call :log "[ERROR] Falha ao baixar o Python."
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
-    call :log "[DEBUG] Linha 6 - Verificando arquivo"
+    call :log "[DEBUG] Verificando arquivo..."
     if not exist "!PYTHON_INSTALLER!" (
         call :log "[ERROR] Arquivo nao foi criado."
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
     for %%F in ("!PYTHON_INSTALLER!") do set "FILE_SIZE=%%~zF"
-    call :log "[DEBUG] Linha 7 - Tamanho: !FILE_SIZE! bytes"
+    call :log "[DEBUG] Tamanho: !FILE_SIZE! bytes"
     if !FILE_SIZE! LSS 10485760 (
         call :log "[ERROR] Arquivo muito pequeno."
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
 
-    call :log "[DEBUG] Linha 7.5 - Verificando hash SHA256 do Python..."
+    call :log "[DEBUG] Verificando hash SHA256 do Python..."
     set "PYTHON_HASH="
     for /f "delims=" %%H in ('certutil -hashfile "!PYTHON_INSTALLER!" SHA256 ^| findstr /v /i "hash CertUtil"') do set "PYTHON_HASH=%%H"
     set "PYTHON_HASH=!PYTHON_HASH: =!"
-    
+
     set "EXPECTED_PYTHON_HASH=1206721601A62C925D4E4A0DCFC371E88F2DDBE8C0C07962EBB2BE9B5BDE4570"
     set "EXPECTED_PYTHON_HASH_ALT=8CF125093341AF86F287F95B8952D24336B6A36656EE6ADCA9E9EF06143027BC"
     set "HASH_OK=0"
@@ -133,12 +133,12 @@ if "!PYTHON_OK!"=="0" (
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
-    call :log "[OK] Hash SHA256 do Python validado com sucesso."
+    call :log "[OK] Hash SHA256 do Python validado."
 
-    call :log "[DEBUG] Linha 8 - Instalando Python..."
+    call :log "[DEBUG] Instalando Python..."
     "!PYTHON_INSTALLER!" /quiet InstallAllUsers=1 PrependPath=1 Include_test=0 >> "!LOG_FILE!" 2>&1
     set "RC=!ERRORLEVEL!"
-    call :log "[DEBUG] Linha 9 - Instalacao concluida. RC: !RC!"
+    call :log "[DEBUG] Instalacao concluida. RC: !RC!"
     set "INSTALL_OK=1"
     if !RC! NEQ 0 if !RC! NEQ 3010 set "INSTALL_OK=0"
     if "!INSTALL_OK!"=="0" (
@@ -147,7 +147,7 @@ if "!PYTHON_OK!"=="0" (
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
-    call :log "[DEBUG] Linha 10 - Aguardando..."
+    call :log "[DEBUG] Aguardando Python ficar disponivel..."
     set "PYTHON_EXE=%ProgramW6432%\Python312\python.exe"
     if not exist "!PYTHON_EXE!" (
         if exist "C:\Python312\python.exe" set "PYTHON_EXE=C:\Python312\python.exe"
@@ -162,7 +162,7 @@ if "!PYTHON_OK!"=="0" (
     )
     set "PATH=!PATH!;%ProgramW6432%\Python312\Scripts;%ProgramW6432%\Python312"
     set "PYTHON_CMD=!PYTHON_EXE!"
-    call :log "[DEBUG] Linha 11 - Verificando Python novamente..."
+    call :log "[DEBUG] Verificando Python novamente..."
     if not exist "!PYTHON_CMD!" (
         call :log "[ERROR] Python nao esta no PATH."
         if /i not "!NO_PAUSE!"=="1" pause >nul
@@ -172,24 +172,24 @@ if "!PYTHON_OK!"=="0" (
     "!PYTHON_CMD!" --version >> "!LOG_FILE!" 2>&1
     del "!PYTHON_INSTALLER!" 2>nul
 ) else (
-    call :log "[DEBUG] Linha 12 - Python ja instalado"
+    call :log "[DEBUG] Python ja instalado"
     call :log "[OK] Python ja instalado."
     "!PYTHON_CMD!" --version >> "!LOG_FILE!" 2>&1
 )
 
-call :log "[DEBUG] Linha 13 - Antes do Chocolatey"
+call :log "[DEBUG] Antes do Chocolatey"
 call :log "[STEP 3] Verificando Chocolatey..."
 where choco >nul 2>&1
 set "RC=!ERRORLEVEL!"
 call :log "[DEBUG] where choco RC: !RC!"
 if !RC! NEQ 0 (
     call :log "[INFO] Chocolatey nao encontrado. Instalando..."
-    
-    REM --- CORREÇÃO: LIMPEZA DE INSTALAÇÃO "ZUMBI" ---
+
+    REM --- CORRECAO: LIMPEZA DE INSTALACAO "ZUMBI" ---
     set "CHOCO_DIR=%ProgramData%\chocolatey"
     if exist "!CHOCO_DIR!" (
         if not exist "!CHOCO_DIR!\bin\choco.exe" (
-            call :log "[WARN] Pasta do Chocolatey existe mas binario ausente. Limpando instalacao corrompida..."
+            call :log "[WARN] Pasta do Chocolatey existe mas binario ausente. Limpando..."
             rmdir /s /q "!CHOCO_DIR!" >nul 2>&1
         )
     )
@@ -201,16 +201,16 @@ if !RC! NEQ 0 (
     set "RC=!ERRORLEVEL!"
     call :log "[DEBUG] curl Chocolatey RC: !RC!"
     if !RC! NEQ 0 (
-        call :log "[ERROR] Falha ao baixar o script do Chocolatey."
+        call :log "[ERROR] Falha ao baixar script do Chocolatey."
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
 
-    call :log "[DEBUG] Verificando hash SHA256 do script do Chocolatey..."
+    call :log "[DEBUG] Verificando hash SHA256 do Chocolatey..."
     set "CHOCO_HASH="
     for /f "delims=" %%H in ('certutil -hashfile "!CHOCO_INSTALLER!" SHA256 ^| findstr /v /i "hash CertUtil"') do set "CHOCO_HASH=%%H"
     set "CHOCO_HASH=!CHOCO_HASH: =!"
-    
+
     set "EXPECTED_CHOCO_HASH=44E045ED5350758616D664C5AF631E7F2CD10165F5BF2BD82CBF3A0BB8F63462"
     if not defined CHOCO_HASH (
         call :log "[ERROR] Hash SHA256 do Chocolatey nao gerado."
@@ -219,14 +219,14 @@ if !RC! NEQ 0 (
         exit /b 1
     )
     if /i not "!CHOCO_HASH!"=="!EXPECTED_CHOCO_HASH!" (
-        call :log "[ERROR] Hash SHA256 do script do Chocolatey nao confere! Obtido: !CHOCO_HASH!"
+        call :log "[ERROR] Hash SHA256 do Chocolatey nao confere! Obtido: !CHOCO_HASH!"
         del "!CHOCO_INSTALLER!" 2>nul
         if /i not "!NO_PAUSE!"=="1" pause >nul
         exit /b 1
     )
-    call :log "[OK] Hash SHA256 do Chocolatey validado. Executando instalacao..."
+    call :log "[OK] Hash SHA256 do Chocolatey validado. Executando..."
 
-    REM --- CORREÇÃO: CAMINHO ABSOLUTO DO POWERSHELL ---
+    REM --- CAMINHO ABSOLUTO DO POWERSHELL ---
     "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "!CHOCO_INSTALLER!" >> "!LOG_FILE!" 2>&1
     set "RC=!ERRORLEVEL!"
     call :log "[DEBUG] powershell Chocolatey RC: !RC!"
@@ -240,7 +240,7 @@ if !RC! NEQ 0 (
     )
     set "PATH=!PATH!;%ALLUSERSPROFILE%\chocolatey\bin"
     del "!CHOCO_INSTALLER!" 2>nul
-    
+
     set "CHOCO_BIN=%ALLUSERSPROFILE%\chocolatey\bin\choco.exe"
     if not exist "!CHOCO_BIN!" (
         call :log "[ERROR] Chocolatey nao esta no PATH apos instalacao."
@@ -252,13 +252,13 @@ if !RC! NEQ 0 (
     call :log "[OK] Chocolatey ja instalado."
 )
 
-call :log "[DEBUG] Linha 14 - Antes do PIP"
-call :log "[STEP 4] Instalando dependencias..."
-:: Atualiza o pip com trusted-host para evitar erros SSL
+call :log "[DEBUG] Antes do PIP"
+call :log "[STEP 4] Instalando dependencias Python..."
+:: Atualiza pip com trusted-host
 "!PYTHON_CMD!" -m pip install --upgrade pip --trusted-host pypi.org --trusted-host files.pythonhosted.org >> "!LOG_FILE!" 2>&1
 set "RC=!ERRORLEVEL!"
 if !RC! NEQ 0 call :log "[WARN] Falha ao atualizar pip. RC: !RC!"
-:: Instala os pacotes com trusted-host
+:: Instala dependencias
 "!PYTHON_CMD!" -m pip install customtkinter psutil pillow --trusted-host pypi.org --trusted-host files.pythonhosted.org >> "!LOG_FILE!" 2>&1
 set "RC=!ERRORLEVEL!"
 if !RC! NEQ 0 call :log "[WARN] Falha ao instalar customtkinter psutil pillow. RC: !RC!"
@@ -267,7 +267,7 @@ set "RC=!ERRORLEVEL!"
 if !RC! NEQ 0 call :log "[WARN] Falha ao instalar dependencias Google. RC: !RC!"
 call :log "[OK] Dependencias PIP validadas!"
 
-call :log "[DEBUG] Linha 15 - Antes da GUI"
+call :log "[DEBUG] Antes da GUI"
 call :log "[STEP 5] Iniciando GUI Python..."
 cd /d "%~dp0"
 if not exist "%~dp0gui.py" (
