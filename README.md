@@ -1,10 +1,11 @@
-# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal) — **v6.4.0**
+# 🚀 Setup Automatizado de Endpoints (CP Fani / Universal) — **v6.5.0**
 
 ![OS](https://img.shields.io/badge/OS-Windows_10_%7C_11-blue?style=flat&logo=windows)
 ![Python](https://img.shields.io/badge/Python-3.12+-yellow?style=flat&logo=python)
 ![PowerShell](https://img.shields.io/badge/PowerShell-Automated-5391FE?style=flat&logo=powershell)
 ![Status](https://img.shields.io/badge/Status-Produ%C3%A7%C3%A3o-success)
 ![Tests](https://img.shields.io/badge/Tests-pytest-green?style=flat)
+![Version](https://img.shields.io/badge/Version-6.5.0-blueviolet?style=flat)
 
 Ferramenta de provisionamento **zero-touch** e otimização extrema para transformar instalações limpas do Windows em estações corporativas blindadas (PDVs/Balcões) ou otimizar computadores pessoais em minutos.
 
@@ -12,18 +13,17 @@ O projeto automatiza instalação de softwares, aplica políticas de segurança,
 
 ---
 
-## 🆕 **Novidades da v6.4.0**
+## 🆕 **Novidades da v6.5.0**
 
 | Área | Mudança |
 |------|---------|
-| **🗑️ Debloat** | **Removido `mod_kudu.py`** (legado). Integrado **Win11Debloat** (`Raphire/Win11Debloat`) como engine oficial de limpeza, com flags para **preservar OneDrive, Quick Assist e Wallpaper/Lockscreen**. |
-| **⚙️ Config** | **Centralização total** no `settings.json`: paths, timeouts, URLs, hashes, parâmetros do Win11Debloat, agendamentos, seriais inválidos. Fallbacks seguros no código. |
-| **📁 Estrutura** | Scripts PowerShell extraídos para `scripts/` → copiados para `C:\Scripts\scripts\` com **hash sidecar SHA256** validado antes de agendar. |
-| **🔄 DRY** | Autenticação Google Drive, verificação SHA256, parsers de hardware (`_parse_monitors`, `_parse_printers`, `_normalize_snapshot_text`) **unificados em `mod_config.py`**. `gui.py` e `run_snapshot_only.py` importam diretamente. |
-| **🧪 Testes** | Suite **pytest** em `tests/test_snapshot_parser.py` com fixtures de snapshots reais (monitores com/sem serial, duplicados, POS/ESC-POS, legacy). Garante compatibilidade com `Dashboard-TI`. |
-| **🔢 Versionamento** | Arquivo único `version.py` (`__version__ = "6.4.0"`) consumido por todos os módulos (`.bat` lê dinamicamente). |
-| **🔐 Segurança** | `.gitignore` atualizado: bloqueia `credentials/*.json`, `credentials/*.pickle`, `token.pickle`, `oauth2_credentials.json`. Adicionado `credentials/oauth2_credentials.example.json` como template. |
-| **📦 Modernização** | `pyproject.toml` com dependências, pytest, ruff, pyright. |
+| **🎨 UI/UX** | **Rebranding visual completo**: Interface Enterprise Dark (`#0F1115`), Sidebar fixa 260px com navegação por abas (Provisionamento, Inventário & Drive, Console), identificação da estação integrada na sidebar (ComboBox 20 unidades + Técnico), Mini-Console tempo real, Barra de ação fixa. |
+| **🏢 ArtCraft Office** | Nova opção **"ArtCraft Office"** no seletor de suíte Office. Executa `office-migration.bat` (4 etapas: Backup → Uninstall → Cleanup → Install Office 2021 LTSC via ODT) como ferramenta autônoma na raiz do projeto. |
+| **🔧 Office Migration Script** | Adicionado `office-migration.bat` na raiz: migração completa Office legado → 2021 LTSC (Backup chaves/registro, Scrubber + WMI + C2R uninstall, Limpeza registro/pastas/tasks/serviços, ODT download/install/activate). |
+| **⚡ Performance UI** | Log queue com flush batch (100ms), Mini-Console não bloqueia main thread, otimizado `_log_safe` para downloads/instalações pesadas. |
+| **🏷️ Versionamento** | `version.py` atualizado para `__version__ = "6.5.0"` (consumido por GUI, CLI, BAT, docs). |
+
+*Mantidas todas as melhorias da v6.4.0: Win11Debloat, config centralizada, scripts extraídos, DRY, testes pytest, segurança, modernização.*
 
 ---
 
@@ -167,25 +167,26 @@ Via `Get-PnpDevice -Class Ports` e `Get-PnpDevice -Class USB`, filtrando palavra
 
 ---
 
-## 🏗️ Arquitetura do Projeto (v6.4.0)
+## 🏗️ Arquitetura do Projeto (v6.5.0)
 
 | Arquivo | Descrição |
 |---------|-----------|
 | `EXECUTAR.bat` | Launcher principal. Valida admin, prepara ambiente, instala Python/Choco/PIP, inicia GUI. |
-| `gui.py` | Interface CustomTkinter. Orquestra deploy, snapshot, tasks. **Importa tudo de `mod_config`**. |
-| `mod_config.py` | **Núcleo único**: políticas, branding, firewall, Win11Debloat, snapshot, scheduler, Google Drive OAuth2, parsers de hardware, IDs únicos de monitores. |
+| `gui.py` | **Interface Enterprise Dark v6.5.0**: Sidebar 260px fixa com navegação (Provisionamento, Inventário & Drive, Console), identificação da estação integrada (ComboBox 20 unidades + Técnico), Mini-Console tempo real, Barra de ação fixa. Orquestra deploy, snapshot, tasks. **Importa tudo de `mod_config`**. |
+| `mod_config.py` | **Núcleo único**: políticas, branding, firewall, Win11Debloat, snapshot, scheduler, Google Drive OAuth2, parsers de hardware, IDs únicos de monitores, **ArtCraft Office migration hook**. |
 | `mod_instalar.py` | Motor de instalação (Chocolatey/WinGet/direto). Usa `mod_config.SETTINGS` e timeouts centralizados. |
 | `run_snapshot_only.py` | Script independente para snapshot (manual/agendado). Importa de `mod_config`. |
-| `settings.json` | **Configuração centralizada**: paths, timeouts, URLs, hashes, Win11Debloat, apps, bloatware, drivers, office, firewall, security, tasks, seriais inválidos. |
-| `version.py` | `__version__ = "6.4.0"` — fonte única de verdade. |
+| `settings.json` | **Configuração centralizada**: paths, timeouts, URLs, hashes, Win11Debloat, apps, bloatware, drivers, office (inclui `artcraft`), firewall, security, tasks, seriais inválidos. |
+| `version.py` | `__version__ = "6.5.0"` — fonte única de verdade (consumido por GUI, CLI, BAT, docs). |
 | `scripts/` | Scripts PowerShell extraídos (copiados para `C:\Scripts\scripts\`): `cpfani_watchdog.ps1`, `cpfani_snapshot_diario.ps1`, `cpfani_manutencao_rede.ps1`, `cpfani_instalar_tudo.ps1`. |
 | `manutencao_rede.bat` | Script auxiliar DHCP/DNS (gerado pelo Python). |
 | `instalar_tudo.ps1` | Atualizador de software (logon). |
 | `update_checker.ps1` | Verificador de atualizações do projeto (opcional/legado). |
 | `patch_drive.py` | Script legado de patch — **manter apenas se usado em fluxos externos**. |
+| `office-migration.bat` | **NOVO v6.5.0**: Migração ArtCraft Office (4 etapas: Backup → Uninstall → Cleanup → Install Office 2021 LTSC via ODT). Ferramenta autônoma na raiz + opção na GUI. |
 | `credentials/oauth2_credentials.json` | Credenciais OAuth2 Desktop Google. |
 | `credentials/oauth2_credentials.example.json` | Template para documentação (não sensível). |
-| `resources/logo_cpfani.png` | Logo opcional na GUI. |
+| `resources/logo_cpfani.png` | Logo opcional na GUI (exibido no cabeçalho da Sidebar). |
 | `resources/wallpaper_cpfani.jpg` | Wallpaper corporativo. |
 | `.gitignore` | Bloqueia tokens, logs, caches, `__pycache__`, `.pytest_cache`. |
 | `tests/test_snapshot_parser.py` | Suite pytest: parsers, normalização, IDs únicos, compatibilidade Dashboard. |
@@ -207,21 +208,38 @@ O `EXECUTAR.bat` prepara Python e dependências automaticamente.
 
 ---
 
-## 🚀 Como Usar
+## 🚀 Como Usar (v6.5.0)
 
-### 1. Deploy Completo
+### 1. Deploy Completo — Nova Interface Enterprise
 1. Coloque o projeto em disco local, ex: `C:\Scripts\Setup_CPFANI`.
 2. Clique com botão direito em `EXECUTAR.bat` → **Executar como Administrador**.
-3. Aguarde preparação do ambiente.
-4. Na GUI, selecione opções (branding, segurança/LGPD, firewall, bloatware nativo, **Win11Debloat**, softwares, office, drivers, tarefas agendadas, self-healing, pré-checagem Drive).
-5. Clique **EXECUTAR DEPLOY**.
-6. Informe Local e Usuário no modal.
-7. Aguarde conclusão.
+3. Aguarde preparação do ambiente (Python, Chocolatey, dependências).
+4. Na **Sidebar esquerda** (fixa 260px), preencha **Identificação da Estação**:
+   - **Unidade**: Selecione no `ComboBox` (20 unidades oficiais, inclui `25341 – Dom Pedro`).
+   - **Técnico / Usuário**: Digite o nome do técnico.
+   > *Valores persistem entre execuções via `C:\Scripts\cpfani_snapshot_info.json`.*
+5. Navegue pelas **3 Abas** da área principal:
+   - **Provisionamento**: Configure Sistema & Segurança, Suíte Office (Nenhum / Office 2021 / OnlyOffice / **ArtCraft Office**), Drivers, Automação, Aplicativos Corporativos.
+   - **Inventário & Drive**: Gere snapshot manual, verifique status Google Drive, consulte task agendada.
+   - **Console de Execução**: Logs expandidos em tempo real, botões Copiar/Limpar.
+6. Clique no botão principal **Iniciar Provisionamento** (barra inferior fixa).
+7. Acompanhe progresso na **Barra de Ação** (etapa, %, Mini-Console) e na aba **Console de Execução**.
+8. Ao final, revise alerta de upload Drive se houver.
 
-### 2. Gerar Apenas Snapshot (GUI)
-Clique **GERAR APENAS SNAPSHOT** → coleta Local/Usuário → gera snapshot → tenta enviar ao Drive → cria/atualiza task `CPFANI_SnapshotDiario` → atualiza planilhas se houver snapshots no Drive.
+### 2. Opção ArtCraft Office Migration (NOVO v6.5.0)
+No seletor **Suíte Office** (aba Provisionamento), escolha **"ArtCraft Office"**.
+- Executa `office-migration.bat` (raiz do projeto) em 4 etapas silenciosas:
+  1. **BACKUP** — Chaves de produto, registro Office, templates usuário.
+  2. **UNINSTALL** — Office Scrubber + WMI (2010/2013/2016/2019/365) + Click-to-Run.
+  3. **CLEANUP** — Registro (HKLM/HKCU), pastas residuais, tasks agendadas, serviços Office.
+  4. **INSTALL** — Baixa ODT, gera `configuration.xml` (ProPlus2021Volume, pt-BR/en-US, exclui Groove/OneDrive/Teams/Publisher/Access), baixa pacotes, instala, ativa.
+- Log completo em `C:\Scripts\Logs\office_migration_*.log`, artefatos em `C:\Scripts\OfficeMigration\`.
+- Também executável standalone: clique com botão direito em `office-migration.bat` → **Executar como Administrador**.
 
-### 3. Gerar Snapshot Manual (CLI)
+### 3. Gerar Apenas Snapshot (GUI)
+Aba **Inventário & Drive** → clique **Gerar Snapshot Completo** → usa Unidade/Técnico da Sidebar → gera snapshot → tenta enviar ao Drive → cria/atualiza task `CPFANI_SnapshotDiario`.
+
+### 4. Gerar Snapshot Manual (CLI)
 ```powershell
 python run_snapshot_only.py
 python run_snapshot_only.py --local "14120 - ARPEL SBC" --usuario "Alex"
@@ -237,15 +255,15 @@ $env:CPFANI_SNAPSHOT_USUARIO = "Alex"
 python run_snapshot_only.py
 ```
 
-### 4. Verificar Tarefa de Snapshot
-GUI: botão **VERIFICAR TASK AGENDADA DE SNAPSHOT**. Ou manual:
+### 5. Verificar Tarefa de Snapshot
+GUI: Aba **Inventário & Drive** → botão **Verificar Task Agendada**. Ou manual:
 ```powershell
 schtasks /query /tn "CPFANI_SnapshotDiario" /fo LIST /v
 ```
 
 ---
 
-## 📅 Tarefas Agendadas (v6.4.0)
+## 📅 Tarefas Agendadas (v6.5.0)
 
 | Tarefa | Horário/Gatilho | Criada Quando |
 |--------|-----------------|---------------|
@@ -255,7 +273,7 @@ schtasks /query /tn "CPFANI_SnapshotDiario" /fo LIST /v
 | `CPFANI_InstalarTudo` | Logon | Deploy com atualizador |
 | `CPFANI_SnapshotDiario` | Diário 11:00 | Deploy, snapshot manual, `run_snapshot_only.py` |
 
-Todas rodam como `SYSTEM` com privilégio `highest`. Scripts PowerShell em `C:\Scripts\scripts\` com hash SHA256 validado.
+Todas rodam como `SYSTEM` com privilégio `highest`. Scripts PowerShell em `C:\Scripts\scripts\` com hash SHA256 validado (sidecar `.sha256`).
 
 ---
 
