@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 1252 >nul
-title SETUP CPFANI V6.4.0
+title SETUP CPFANI V6.5.0
 
 if not defined SCRIPT_DIR set "SCRIPT_DIR=C:\Scripts"
 set "LOG_DIR=%SCRIPT_DIR%\Logs"
@@ -36,7 +36,7 @@ if not exist "!LOG_FILE!" (
 )
 
 call :log "========================================"
-call :log "SETUP CPFANI V6.4.0 - Win11Debloat + DRY"
+call :log "SETUP CPFANI V6.5.0 - Enterprise Dark UI + ArtCraft Office"
 call :log "Data: %date% %time%"
 call :log "SCRIPT_DIR: %SCRIPT_DIR%"
 call :log "LOG_DIR: !LOG_DIR!"

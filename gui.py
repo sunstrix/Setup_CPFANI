@@ -141,6 +141,7 @@ class CPFani_GUI(ctk.CTk):
         self.snapshot_upload_error = None
         self.drive_upload_disabled = False
         self.current_view = "provisionamento"
+        self.drive_precheck = ctk.BooleanVar(value=False)
         
         # Log queue para performance (buffer)
         self._log_queue = queue.Queue()
@@ -601,6 +602,15 @@ class CPFani_GUI(ctk.CTk):
                                              border_width=1, border_color=COLORS["border_subtle"],
                                              corner_radius=6, command=self.check_snapshot_task)
         self.btn_check_task.pack(side="left", padx=4, fill="x", expand=True)
+
+        # --- Opção Pre-checagem Drive ---
+        precheck_row = ctk.CTkFrame(actions_card, fg_color="transparent")
+        precheck_row.pack(fill="x", padx=4, pady=(0, 4))
+        ctk.CTkCheckBox(precheck_row, text="Verificar Google Drive antes de iniciar deploy",
+                        variable=self.drive_precheck, font=("Segoe UI", 11),
+                        text_color=COLORS["text_primary"], fg_color=COLORS["accent_blue"],
+                        hover_color=COLORS["accent_blue_hover"], border_color=COLORS["border_subtle"],
+                        checkbox_width=20, checkbox_height=20).pack(side="left", padx=4)
 
         # --- Card Status Drive ---
         drive_card = self._make_card(view, "Status Google Drive OAuth2")
