@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""gui.py - V6.4.0 (Edicao CP Fani: DRY, importa de mod_config, Win11Debloat)"""
+"""gui.py - V6.4.0 (Edicao CP Fani: DRY, importa de mod_config, Win11Debloat, Modal Thread-Safe)"""
 from tkinter import messagebox
 import customtkinter as ctk
 import threading
@@ -47,6 +47,32 @@ except ImportError as e:
 
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
+
+# ============================================================================
+# LISTA OFICIAL DE UNIDADES CP FANI (inclui nova loja 25341 - Dom Pedro)
+# ============================================================================
+UNIDADES_CPFANI = [
+    "BPCS – LOJA",
+    "4830 – MATRIZ",
+    "4842 – METRÓPOLE",
+    "5152 – CORAÇÃO",
+    "6105 – ASSAI",
+    "6106 – DIREITA",
+    "6110 – AROUCHE",
+    "8001 – DOM JOSÉ",
+    "12055 – SÃO BENTO",
+    "11576 – D'AVÓ",
+    "12605 – COOP",
+    "12645 – LIGHT",
+    "20371 – METRÔ LUZ",
+    "21502 – BB_SBC",
+    "23000 – OUTLET",
+    "12056 – MARECHAL",
+    "14120 – ARPEL SBC",
+    "14353 – ARPEL SP",
+    "23379 – Piraporinha",
+    "25341 – Dom Pedro",
+]
 
 # ============================================================================
 # CALLBACK DE STATUS DO GOOGLE DRIVE (COMPARTILHADO)
@@ -386,44 +412,144 @@ class CPFani_GUI(ctk.CTk):
         except Exception as e:
             self.log(f"Erro ao exibir alerta de upload: {e}", "ERRO")
 
+    # ============================================================================
+    # MODAL LOCAL/USUARIO - THREAD-SAFE, COMBOBOX DE UNIDADES, LAYOUT CORRIGIDO
+    # ============================================================================
     def _show_local_usuario_modal(self, title="Informacoes do Snapshot"):
+        """
+        Modal thread-safe para coletar Local e Usuario.
+        - Agenda criacao na main thread via self.after(0, ...)
+        - Aguarda conclusao com threading.Event()
+        - ComboBox com lista oficial de unidades CP Fani (inclui 25341 - Dom Pedro)
+        - Layout: botoes no bottom (pack side='bottom') ANTES dos campos
+        - Atalhos: Enter=OK, Escape=Cancelar
+        """
+        # Se ja estivermos na main thread, executa diretamente
+        if threading.current_thread() is threading.main_thread():
+            return self._show_local_usuario_modal_impl(title)
+
+        # Caso contrario, agenda na main thread e aguarda
+        event = threading.Event()
+        result_container = {"local": None, "usuario": None, "cancelled": True}
+
+        def _run_on_main():
+            try:
+                local, usuario = self._show_local_usuario_modal_impl(title)
+                result_container["local"] = local
+                result_container["usuario"] = usuario
+                result_container["cancelled"] = (local is None)
+            finally:
+                event.set()
+
+        self.after(0, _run_on_main)
+        event.wait()
+        if result_container["cancelled"]:
+            return None, None
+        return result_container["local"], result_container["usuario"]
+
+    def _show_local_usuario_modal_impl(self, title="Informacoes do Snapshot"):
+        """Implementacao real do modal (deve rodar na main thread)."""
         dialog = ctk.CTkToplevel(self)
         dialog.title(title)
-        dialog.geometry("400x220")
+        dialog.geometry("440x330")
+        dialog.minsize(420, 320)
         dialog.resizable(False, False)
         dialog.transient(self)
         dialog.grab_set()
         dialog.configure(fg_color="#1e1e1e")
 
-        ctk.CTkLabel(dialog, text=title, font=("", 14, "bold")).pack(pady=15)
+        # Centralizar em relacao a janela principal
+        self.update_idletasks()
+        px = self.winfo_rootx()
+        py = self.winfo_rooty()
+        pw = self.winfo_width()
+        ph = self.winfo_height()
+        dw = 440
+        dh = 330
+        x = px + (pw - dw) // 2
+        y = py + (ph - dh) // 2
+        dialog.geometry(f"{dw}x{dh}+{x}+{y}")
 
-        ctk.CTkLabel(dialog, text="Local (codigo - nome):", font=("", 11)).pack(anchor="w", padx=20)
-        local_entry = ctk.CTkEntry(dialog, width=340, placeholder_text="Ex: 14120 - ARPEL SBC")
-        local_entry.pack(padx=20, pady=5)
-        local_entry.insert(0, self.local_snapshot if self.local_snapshot != "Nao informado" else "")
+        # Frame principal que preenche tudo
+        main_frame = ctk.CTkFrame(dialog, fg_color="transparent")
+        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
-        ctk.CTkLabel(dialog, text="Usuario:", font=("", 11)).pack(anchor="w", padx=20, pady=(10, 0))
-        usuario_entry = ctk.CTkEntry(dialog, width=340, placeholder_text="Ex: Alex")
-        usuario_entry.pack(padx=20, pady=5)
-        usuario_entry.insert(0, self.usuario_snapshot if self.usuario_snapshot != "Nao informado" else "")
+        # ---------- BOTOES NO BOTTOM (pack side='bottom' PRIMEIRO) ----------
+        btn_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
+        btn_frame.pack(side="bottom", fill="x", pady=(10, 0))
 
         result = {"local": None, "usuario": None, "cancelled": True}
 
         def on_ok():
-            result["local"] = local_entry.get().strip()
+            result["local"] = local_combo.get().strip()
             result["usuario"] = usuario_entry.get().strip()
             result["cancelled"] = False
             dialog.destroy()
 
         def on_cancel():
+            result["cancelled"] = True
             dialog.destroy()
 
-        btn_frame = ctk.CTkFrame(dialog, fg_color="transparent")
-        btn_frame.pack(pady=15)
-        ctk.CTkButton(btn_frame, text="OK", width=100, command=on_ok).pack(side="left", padx=10)
-        ctk.CTkButton(btn_frame, text="Cancelar", width=100, fg_color="#555555", hover_color="#444444", command=on_cancel).pack(side="left", padx=10)
+        btn_ok = ctk.CTkButton(btn_frame, text="OK", width=100, command=on_ok)
+        btn_ok.pack(side="left", padx=10, expand=True)
+        btn_cancel = ctk.CTkButton(btn_frame, text="Cancelar", width=100, fg_color="#555555", hover_color="#444444", command=on_cancel)
+        btn_cancel.pack(side="right", padx=10, expand=True)
 
+        # ---------- TITULO ----------
+        ctk.CTkLabel(main_frame, text=title, font=("", 14, "bold")).pack(pady=(0, 15))
+
+        # ---------- CAMPO LOCAL (COMBOBOX COM UNIDADES OFICIAIS) ----------
+        ctk.CTkLabel(main_frame, text="Local (codigo - nome):", font=("", 11)).pack(anchor="w", pady=(0, 5))
+
+        # Pre-selecionar valor salvo se existir
+        saved_local = self.local_snapshot if self.local_snapshot != "Nao informado" else ""
+        initial_index = 0
+        if saved_local:
+            try:
+                initial_index = UNIDADES_CPFANI.index(saved_local)
+            except ValueError:
+                # Se valor salvo nao esta na lista, usa o primeiro
+                pass
+
+        local_combo = ctk.CTkComboBox(
+            main_frame,
+            values=UNIDADES_CPFANI,
+            width=400,
+            height=32,
+            font=("", 11),
+            dropdown_font=("", 11),
+            state="readonly"
+        )
+        local_combo.pack(fill="x", pady=(0, 10))
+        local_combo.set(UNIDADES_CPFANI[initial_index])
+
+        # ---------- CAMPO USUARIO ----------
+        ctk.CTkLabel(main_frame, text="Usuario:", font=("", 11)).pack(anchor="w", pady=(0, 5))
+        usuario_entry = ctk.CTkEntry(main_frame, width=400, height=32, placeholder_text="Ex: Alex", font=("", 11))
+        usuario_entry.pack(fill="x", pady=(0, 0))
+        usuario_entry.insert(0, self.usuario_snapshot if self.usuario_snapshot != "Nao informado" else "")
+
+        # ---------- ATALHOS DE TECLADO ----------
+        def on_return(event=None):
+            on_ok()
+
+        def on_escape(event=None):
+            on_cancel()
+
+        dialog.bind("<Return>", on_return)
+        dialog.bind("<Escape>", on_escape)
+        usuario_entry.bind("<Return>", on_return)
+        local_combo.bind("<Return>", on_return)
+
+        # Fechar via X da janela = Cancelar
+        dialog.protocol("WM_DELETE_WINDOW", on_cancel)
+
+        # Foco inicial no ComboBox
+        local_combo.focus_set()
+
+        # Modal blocking
         self.wait_window(dialog)
+
         if result["cancelled"]:
             return None, None
         return result["local"], result["usuario"]
@@ -459,7 +585,7 @@ class CPFani_GUI(ctk.CTk):
                     if not messagebox.askyesno("Pre-checagem Drive falhou", f"Nao foi possivel autenticar no Google Drive:\n{error}\n\nDeseja continuar o deploy SEM upload de snapshot?"):
                         self.log("Deploy cancelado pelo usuario.", "AVISO")
                         self.update_status("Cancelado", 0)
-                        self._reset_buttons()
+                        self.after(0, self._reset_buttons)
                         return
                     self.log("Usuario optou por continuar sem upload.", "AVISO")
                 else:
@@ -471,7 +597,7 @@ class CPFani_GUI(ctk.CTk):
             if local is None:
                 self.log("Deploy cancelado (modal fechado).", "AVISO")
                 self.update_status("Cancelado", 0)
-                self._reset_buttons()
+                self.after(0, self._reset_buttons)
                 return
             self.local_snapshot = local
             self.usuario_snapshot = usuario
@@ -576,7 +702,7 @@ class CPFani_GUI(ctk.CTk):
             traceback.print_exc()
             messagebox.showerror("Erro Critico", f"Falha no deploy:\n{e}")
         finally:
-            self._reset_buttons()
+            self.after(0, self._reset_buttons)
 
     def _reset_buttons(self):
         self.btn_run.configure(state="normal", text="EXECUTAR DEPLOY")
@@ -630,9 +756,9 @@ class CPFani_GUI(ctk.CTk):
             traceback.print_exc()
             messagebox.showerror("Erro", f"Falha ao gerar snapshot:\n{e}")
         finally:
-            self.btn_snapshot.configure(state="normal", text="GERAR APENAS SNAPSHOT")
-            self.btn_run.configure(state="normal")
-            self.btn_check_task.configure(state="normal")
+            self.after(0, lambda: self.btn_snapshot.configure(state="normal", text="GERAR APENAS SNAPSHOT"))
+            self.after(0, lambda: self.btn_run.configure(state="normal"))
+            self.after(0, lambda: self.btn_check_task.configure(state="normal"))
 
     # ============================================================================
     # VERIFICAR TASK
